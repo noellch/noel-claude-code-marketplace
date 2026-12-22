@@ -167,6 +167,13 @@
       "description": "Re-explain dense agent output so the reader actually understands it — term inventory, mental model first, shape by message type, teach-back check",
       "license": "MIT",
       "keywords": ["explain", "plain-language", "curse-of-knowledge", "teach-back", "agent-output"]
+    },
+    {
+      "name": "nl-design-figure",
+      "source": "./plugins/nl-design-figure",
+      "description": "Draw figures that explain code structure or a design change to someone outside the area — traced from code, one box per unit of code, terms shown by worked example, redrawn (not annotated) when the reader can't read them",
+      "license": "MIT",
+      "keywords": ["figure", "diagram", "architecture", "before-after", "explain"]
     }
   ]
 }
