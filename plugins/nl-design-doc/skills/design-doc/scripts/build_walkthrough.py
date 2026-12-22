@@ -95,20 +95,43 @@ def render(lines):
     return '\n'.join(out)
 
 
+UNSAFE_SVG = re.compile(r'<\s*(script|foreignObject|iframe|object|embed|use|image|a)\b|\son\w+\s*=|javascript:|<!ENTITY', re.I)
+
+
+def inside(base, path):
+    """True when path, with symlinks resolved, stays under the doc's own folder."""
+    root, real = os.path.realpath(base), os.path.realpath(path)
+    return os.path.commonpath([root, real]) == root
+
+
 def load_svg(base, target, missing):
     if re.match(r'^(https?:)?/', target):
         missing.append(f'{target} (not a local path: point the doc at diagrams/NN-name.png)')
         return None
     path = os.path.join(base, os.path.splitext(target)[0] + '.svg')
+    png = os.path.join(base, target)
+    if not (inside(base, path) and inside(base, png)):
+        missing.append(f'{target} (outside the doc folder: only diagrams beside the doc are inlined)')
+        return None
     if not os.path.exists(path):
-        png = os.path.join(base, target)
         if os.path.exists(png) and png.endswith('.png'):  # older docs kept only the PNG
-            data = base64.b64encode(open(png, 'rb').read()).decode()
-            return f'<img alt="" src="data:image/png;base64,{data}">'
+            raw = open(png, 'rb').read()
+            if raw[:8] != b'\x89PNG\r\n\x1a\n':
+                missing.append(f'{target} (not a PNG file)')
+                return None
+            return f'<img alt="" src="data:image/png;base64,{base64.b64encode(raw).decode()}">'
         missing.append(f'{path} (run gen.py)')
         return None
     svg = open(path, encoding='utf-8').read()
-    svg = svg[svg.index('<svg'):]
+    if '<svg' not in svg:
+        missing.append(f'{path} (not an SVG file)')
+        return None
+    svg = svg[svg.index('<svg'):svg.rindex('</svg>') + 6] if '</svg>' in svg else ''
+    hit = UNSAFE_SVG.search(svg)
+    if hit or not svg:
+        # the kit draws only shapes and text; anything that can run or load is not from the kit
+        missing.append(f'{path} (holds {hit.group(0).strip() if hit else "no closing tag"}: redraw it with gen.py)')
+        return None
     return re.sub(r'<svg([^>]*?)\swidth="[^"]*"\sheight="[^"]*"', r'<svg\1', svg, count=1)
 
 
