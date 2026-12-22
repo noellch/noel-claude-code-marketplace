@@ -18,6 +18,7 @@ import html
 import os
 import re
 import sys
+import xml.etree.ElementTree as ET
 
 IMG = re.compile(r'^!\[(.*?)\]\((.+?)\)\s*$')
 
@@ -95,7 +96,45 @@ def render(lines):
     return '\n'.join(out)
 
 
-UNSAFE_SVG = re.compile(r'<\s*(script|foreignObject|iframe|object|embed|use|image|a)\b|\son\w+\s*=|javascript:|<!ENTITY', re.I)
+SVG_NS = 'http://www.w3.org/2000/svg'
+# exactly what diagram_kit.py draws; anything else did not come from the kit
+SVG_TAGS = {'svg', 'defs', 'marker', 'g', 'rect', 'line', 'path', 'circle', 'text'}
+SVG_ATTRS = {'class', 'cx', 'cy', 'd', 'data-step', 'dominant-baseline', 'fill', 'font-family', 'font-size',
+             'font-weight', 'height', 'id', 'marker-end', 'markerHeight', 'markerWidth', 'orient', 'r', 'refX',
+             'refY', 'rx', 'ry', 'stroke', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'stroke-width',
+             'opacity', 'fill-opacity', 'stroke-opacity', 'text-anchor', 'transform', 'viewBox', 'width', 'x',
+             'x1', 'x2', 'y', 'y1', 'y2'}
+
+
+def clean_svg(text):
+    """Parse an SVG, accept only kit elements and attributes, and return it re-serialized.
+
+    Returns (svg, None) or (None, reason). The file's own bytes never reach the page:
+    what is inlined is the serializer's output, with text escaped.
+    """
+    if '<!' in text.replace('<!--', ''):  # DOCTYPE, ENTITY, CDATA: the kit writes none
+        return None, 'holds a DOCTYPE, entity or CDATA block'
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError as e:
+        return None, f'is not well-formed XML ({e})'
+    for el in root.iter():
+        if not isinstance(el.tag, str):
+            return None, 'holds a comment or processing instruction inside the drawing'
+        ns, _, tag = el.tag.rpartition('}')
+        if ns != '{' + SVG_NS or tag not in SVG_TAGS:
+            return None, f'holds <{tag}>'
+        for k, v in el.attrib.items():
+            if k not in SVG_ATTRS:
+                return None, f'holds the attribute {k}'
+            if re.search(r'url\s*\(|[\\<>]|\w+\s*:', v) and not re.fullmatch(r'url\(#[\w-]+\)', v):
+                return None, f'holds {k}="{v[:30]}"'
+    if root.tag != '{' + SVG_NS + '}svg':
+        return None, 'does not start with <svg>'
+    root.attrib.pop('width', None)   # the page sizes the drawing
+    root.attrib.pop('height', None)
+    ET.register_namespace('', SVG_NS)
+    return ET.tostring(root, encoding='unicode'), None
 
 
 def inside(base, path):
@@ -122,17 +161,10 @@ def load_svg(base, target, missing):
             return f'<img alt="" src="data:image/png;base64,{base64.b64encode(raw).decode()}">'
         missing.append(f'{path} (run gen.py)')
         return None
-    svg = open(path, encoding='utf-8').read()
-    if '<svg' not in svg:
-        missing.append(f'{path} (not an SVG file)')
-        return None
-    svg = svg[svg.index('<svg'):svg.rindex('</svg>') + 6] if '</svg>' in svg else ''
-    hit = UNSAFE_SVG.search(svg)
-    if hit or not svg:
-        # the kit draws only shapes and text; anything that can run or load is not from the kit
-        missing.append(f'{path} (holds {hit.group(0).strip() if hit else "no closing tag"}: redraw it with gen.py)')
-        return None
-    return re.sub(r'<svg([^>]*?)\swidth="[^"]*"\sheight="[^"]*"', r'<svg\1', svg, count=1)
+    svg, why = clean_svg(open(path, encoding='utf-8').read())
+    if svg is None:
+        missing.append(f'{path} ({why}: redraw it with gen.py)')
+    return svg
 
 
 def pages(md, base, missing):
