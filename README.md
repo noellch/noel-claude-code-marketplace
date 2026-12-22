@@ -60,18 +60,19 @@ General-purpose code review — convention discovery first, every read at the PR
 
 ### nl-design-doc
 
-Review-ready design docs in the team's house style — the three Outline exemplars are fetched live, 設計 describes mechanism not module, every decision gets a 取捨 section with a verdict, open questions stay capped to facts someone else holds.
+Review-ready design docs in the team's house style, built for a one-hour review meeting with a room that has no context — diagrams first, each carrying one claim; 設計 describes mechanism not module; every decision gets a 取捨 section with a verdict; a walkthrough page presents it one diagram at a time.
 
 ```bash
 /plugin install nl-design-doc@noel
 ```
 
-- Model-invoked on 「幫我寫設計文件」／design doc requests when research, a spec, or a plan already exists
-- Hard gate: no section written before all three exemplars are in context
-- "Decide what to decide": author-decidable choices become **選擇：** sections; 未決問題 ≤ 5 rows, external facts only
-- 設計 with one diagram per 條線, a lifecycle, 「資料上只加…」, and a 失敗情境 subgraph diagram; zero file paths or SQL
-- Exactly three reviewer focus points; no ticket ids, PR codes, or sizing anywhere in the body
-- Publishes to Outline only on the user's go; local file in `docs/plans/<topic>/` first
+- Model-invoked on 「幫我寫設計文件」／design doc requests: a new doc from research or a spec, a revision of a published one, or the meeting walkthrough
+- Diagrams are storyboarded before any prose and drawn with the bundled kit (hand-laid-out SVG → PNG, no mermaid); every PNG is opened and checked
+- "Decide what to decide": author-decidable choices become **選擇：** sections; a choice that overrides the spec is raised, not written in; 未決問題 ≤ 5 rows
+- Skeleton adds 整體代價 and 上線與驗證; every 取捨 states what doing nothing costs and the in-product precedent
+- `check.py` for the mechanical rules, then a cold read by a fresh-context subagent — the author does not grade the doc
+- Revision path: diff against the live Outline text, keep the owner's hand edits, update every place that states the changed decision
+- Publishes only on the user's go: Outline (PNG attachments) and/or a self-contained walkthrough artifact built from the same markdown and SVGs
 
 ### nl-handle-issue
 

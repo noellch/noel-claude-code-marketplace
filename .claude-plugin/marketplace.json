@@ -129,9 +129,9 @@
     {
       "name": "nl-design-doc",
       "source": "./plugins/nl-design-doc",
-      "description": "Write review-ready design docs in the team's house style — exemplars fetched live, decisions not instructions, one trade-off section per decision with a verdict, open questions capped to external facts",
+      "description": "Write review-ready design docs in the team's house style — diagrams first (hand-laid-out SVG/PNG, one claim each), decisions not instructions, one trade-off section per decision, a revision path, and a self-contained walkthrough page for the review meeting",
       "license": "MIT",
-      "keywords": ["design-doc", "design", "outline", "house-style", "trade-offs", "mermaid", "review"]
+      "keywords": ["design-doc", "design", "outline", "house-style", "trade-offs", "diagrams", "walkthrough", "artifact", "review"]
     },
     {
       "name": "nl-plan-to-tickets",
