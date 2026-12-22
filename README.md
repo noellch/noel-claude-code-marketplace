@@ -179,6 +179,19 @@ Re-explain an agent's output when the reader says 「簡單說」/「看不懂�
 - Second-round 「還是看不懂」 changes representation instead of shortening again
 - Ships a UserPromptSubmit hook that tells the model to invoke the skill when the prompt ends in a short complaint — in long sessions the description alone was skipped 2 times out of 5
 
+### nl-design-figure
+
+Figures that explain code structure or a design change (現況 vs 改完後) to someone outside the area.
+
+```bash
+/plugin install nl-design-figure@noel
+```
+
+- Model-invoked on 「畫圖給我看」／現況跟改完後的圖／架構圖 requests, and when the reader says a figure is unclear
+- Trace before you draw: every shape has a `file:line`; where the plan disagrees with the code, the code is drawn and the mismatch reported
+- One box = one unit of code, labelled with its real name; terms are shown by a worked example on the figure, never a glossary
+- A comprehension complaint means redraw, not annotate; on the second complaint or in a long session the redraw goes to a fresh-context agent
+
 ## License
 
 MIT
