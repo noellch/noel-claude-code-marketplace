@@ -113,6 +113,21 @@ Structured feature development workflow combining codebase research, annotated p
 - Annotated plan with human review/approval cycle
 - Subagent-driven execution with code review between tasks
 
+### nl-resume
+
+Answers 「下一步？」「進度？」 like a standup instead of a report — where it stands, who it waits on, and the one thing to do now.
+
+```bash
+/plugin install nl-resume@noel
+```
+
+- Model-invoked on 下一步／進度／做到哪, and on 「讀 X 相關文件」 at the start of a session
+- Warm (work happened in this session): answers from the session, re-checks only what can have changed
+- Cold: memory note, newest handoff, the status it points at — then every state the next step rests on is looked up, and stale docs are named
+- One next step with its precondition, then 「之後還有 N 件」; the whole answer fits in 300 characters, checked by `count.py`
+- Reads the project's own channel, thread or deck when the docs are behind; never infers from the user's own folders or other sessions
+- Pairs with `nl-handoff`, which writes the doc this skill reads back
+
 ### nl-resource-digest
 
 Deep analysis of public resources (URLs, articles, GitHub repos, tweets, tech news) with structured summaries, critical opinions, and actionable insights.

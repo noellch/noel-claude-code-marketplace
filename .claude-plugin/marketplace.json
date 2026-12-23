@@ -57,6 +57,13 @@
       "keywords": ["research", "plan", "execute", "annotation", "review", "subagent", "feature-development", "workflow"]
     },
     {
+      "name": "nl-resume",
+      "source": "./plugins/nl-resume",
+      "description": "Answer 「下一步？」「進度？」 like a standup — where it stands, who it waits on, the one thing to do now — from the session or, on a cold start, from the newest handoff checked against reality",
+      "license": "MIT",
+      "keywords": ["resume", "status", "next-step", "standup", "handoff", "下一步", "進度"]
+    },
+    {
       "name": "nl-resource-digest",
       "source": "./plugins/nl-resource-digest",
       "description": "Deep analysis of public resources (URLs, articles, GitHub repos, tweets, tech news) with critical opinions, pros/cons, and actionable insights",
