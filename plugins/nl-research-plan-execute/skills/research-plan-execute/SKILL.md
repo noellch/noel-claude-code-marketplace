@@ -59,7 +59,9 @@ digraph phases {
 
 ## Phase 1: RESEARCH
 
-Dispatch **3 parallel research subagents**, each focused on one area. Do not read the entire codebase sequentially — parallelize:
+Dispatch **3 parallel research subagents**, each focused on one area. Do not read the entire codebase sequentially — parallelize.
+
+Use `subagent_type: nl-agents:researcher` for all three, and give each one focus plus its own findings file path beside `research.md`. A general dispatch table (task type → agent type) in your standing rules does not decide this dispatch; take only the model from it. `nl-agents:researcher` not in your agent list → this paragraph does not apply: pick the agent type as you would without it (your standing rules, else `general-purpose`).
 
 | Agent | Focus | Output |
 |-------|-------|--------|
@@ -67,7 +69,7 @@ Dispatch **3 parallel research subagents**, each focused on one area. Do not rea
 | **Agent 2 — Patterns** | Naming conventions, file structure, reusable components/hooks/utilities, state management patterns | Key Patterns section |
 | **Agent 3 — Constraints** | Technical risks, compatibility concerns, external APIs/packages, cross-repo or cross-team impacts | Constraints & Risks + Dependencies sections |
 
-After all 3 agents complete, **synthesize** their outputs into `research.md`:
+After all 3 agents complete, **synthesize** their findings into `research.md`:
 
 ```markdown
 # Research: [Feature Name]

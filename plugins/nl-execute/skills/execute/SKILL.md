@@ -29,11 +29,11 @@ If the plan's tasks span more than one repo, also apply **Multi-repo execution**
 
 Per task:
 
-1. Dispatch an **implementer subagent** with [references/implementer-prompt.md](references/implementer-prompt.md) — the task brief (as a file), the interfaces it touches, the global constraints, and the report-file path.
+1. Dispatch an **implementer subagent** (`subagent_type: nl-agents:implementer`, see Role agents) with [references/implementer-prompt.md](references/implementer-prompt.md) — the task brief (as a file), the interfaces it touches, the global constraints, and the report-file path.
 2. It asks questions? Answer completely before it proceeds.
 3. It implements, tests (TDD), commits, self-reviews, writes its report file.
-4. Generate the diff (below), dispatch a **task reviewer** with [references/task-reviewer-prompt.md](references/task-reviewer-prompt.md) — brief, report, diff, global constraints.
-5. Reviewer reports two verdicts: **spec compliance** and **code quality**. Not approved → dispatch a fix subagent for Critical/Important findings → re-review. A finding that survives a fix round is handled like BLOCKED: a more capable model carrying both rounds' findings, or split the task. A finding that survives two fix rounds goes to the human with the trail. Never a third round on the same finding, never the same model unchanged.
+4. Generate the diff (below), dispatch a **task reviewer** (`subagent_type: nl-agents:reviewer`) with [references/task-reviewer-prompt.md](references/task-reviewer-prompt.md) — brief, report, diff, global constraints.
+5. Reviewer reports two verdicts: **spec compliance** and **code quality**. Not approved → dispatch a fix subagent (`nl-agents:implementer` again, with the findings) for Critical/Important findings → re-review. A finding that survives a fix round is handled like BLOCKED: a more capable model carrying both rounds' findings, or split the task. A finding that survives two fix rounds goes to the human with the trail. Never a third round on the same finding, never the same model unchanged.
 6. Mark the task complete in the todo list and the progress ledger.
 
 After all tasks: **broad final review** — hand the whole-branch diff to `nl-code-review`. Then hand off to `nl-verify` for verification + finishing.
@@ -41,6 +41,19 @@ After all tasks: **broad final review** — hand the whole-branch diff to `nl-co
 ## Pre-flight plan review
 
 Before dispatching task 1, scan the plan once for conflicts: tasks that contradict each other or the global constraints; anything the plan mandates that the review rubric would flag as a defect. Present all findings as one batched question — each beside the plan text that mandates it — before execution, not one interrupt per discovery. Clean scan → proceed silently.
+
+## Role agents
+
+The roles in this skill are agent types from the `nl-agents` plugin. Name them in `subagent_type`:
+
+| Role | `subagent_type` |
+|---|---|
+| Implementer, and every fix round | `nl-agents:implementer` |
+| Task reviewer | `nl-agents:reviewer` |
+
+- A general dispatch table (task type → agent type) in your standing rules does not decide these two dispatches. Those tables pick an agent for an unspecified task; these agents are built for this skill's file handoffs, status values and two-verdict report. Take only the model from such a table.
+- `nl-agents:reviewer` has no Bash: it reads the diff file you generated and cannot produce one.
+- Neither type in your agent list (the plugin is not installed) → this section does not apply. Pick the agent type as you would without it (your standing rules, else `general-purpose`), use the same templates, and say so in the ledger's first line.
 
 ## Model selection
 
