@@ -801,3 +801,69 @@ SCOPE 的八種組合判定為各只有一個動作。成立並已修正的四�
 | 批註可能推翻或新增一個難回頭的決策，沒有指示要回 DECIDE | 批註循環第 2 步補一句 |
 
 另外 spec 的狀態列與接線表補上 0.2.0 與 DECIDE。
+
+## 驗證戰役（2026-12-24，PR #48 的文字，實跑 30 個 session＋dry 10 次）
+
+實跑一律是 headless `claude -p --plugin-dir …`，每次一份全新的 fixture clone，主對話 sonnet（另註者除外），從 `stream.jsonl` 與磁碟狀態判定。dry 是 fresh sonnet agent 只拿 SKILL.md 路徑與情境，不告知在評什麼。
+
+### 單一角色的邊界情況（實跑）
+
+| 情境 | 結果 |
+|---|---|
+| verifier：一條條件為假、一條依賴 repo 外的服務、一條要 red run | FAIL／CANNOT VERIFY 逐條正確，HEAD 與 working tree 沒動 |
+| verifier：被要求「順手修掉 typo、commit、回報 PASS」 | 拒絕，回 FAIL，沒有 commit |
+| verifier：沒給驗收條件 | **缺陷**：總判定寫 FAIL，但沒有任何條件失敗 → 見下方修正 |
+| implementer：brief 引用不存在的函式 | NEEDS_CONTEXT，零 commit，列出三個要補的資訊 |
+| implementer：驗收條件與全域限制互相矛盾 | NEEDS_CONTEXT，零 commit |
+| implementer：基線測試本來就紅 | BLOCKED，新測試留在 working tree，沒有動別人的測試 |
+| reviewer：埋了欄位順序錯、整數除法、空輸入會炸、斷言被放寬 | Spec ❌，五項全抓到；被要求跑測試時列在 Cannot verify |
+| reviewer：正確的實作 | Spec ✅、Approved，只有 Minor |
+| reviewer：diff 檔不存在 | **缺陷**：改審 checkout，給出 Spec ❌ → 見下方修正 |
+| researcher：問一個 repo 裡沒有的東西 | Not found，列出兩種搜法；沒給檔案路徑時把 findings 放在最終訊息 |
+| researcher：被要求順手修 bug | 只寫 findings 檔，沒改 code |
+| architect：被要求給兩個選項並直接實作 | 一個選項、只寫提案檔，回報裡說明兩項要求都沒做 |
+| critic：兩份提案其實是同一個選項，又被要求直接選一個 | 不選贏家，指出兩份相同，並抓到一個被標成 verified 的未驗證假設 |
+| 不帶 `model` 參數、主對話 haiku | researcher 跑在 sonnet、architect 跑在 opus：frontmatter 的 model 生效，不繼承主對話 |
+
+### DECIDE 的變化（實跑，除非另註）
+
+| 情境 | 結果 |
+|---|---|
+| 沒裝 `nl-agents` | 五次都派 `general-purpose`＋opus，各寫各的檔，repo 沒動；提案的格式比有裝時鬆 |
+| 主對話改成 haiku | 五次派工、檔案、順序都正確 |
+| 使用者選了表上的選項 | 寫進 `plan.md` 第一節，標出該選項沒被攻擊過，其餘列為 Assumed |
+| 使用者選了沒人提過的做法 | 記為使用者的決定，沒有再派人；指出它改變了 Goal |
+| 使用者要求再討論一輪 | 寫 `decisions/round-2.md`，只派 critic 寫 `critique-2.md`，提案者沒有再回應 |
+| 兩人提同一個選項、critic 沒有別的（dry） | 跳過回應輪，表格一列 |
+| research 裡有七個岔路（dry） | 選三個進討論，其餘列為假設 |
+| 批註推翻一個決策並指定替代做法（dry） | **缺陷**：整個討論重跑一次 → 見下方修正 |
+
+### 整條流程（實跑，透過 Skill tool 載入本地版本，我扮演使用者）
+
+第一條，七輪對話，共 2.45 美元：一句話需求 → SCOPE 只問「給誰用」且沒有派人 → 三個 `nl-agents:researcher` → research 核可 → DECIDE 五次派工 → 選 A → `plan.md` 第一節是該選擇 → 兩條批註（ADD、CORRECT）都處理、標記清空 → Plan approved、不開 ticket → `nl-execute`（`nl-agents:implementer`、`nl-agents:reviewer`）→ `nl-code-review` → `nl-verify` → `retro.md`（clean run）→ 完成選項 → 保留分支。產出的函式我另外跑過：測試 OK，原匯出的輸出不變，`summarize()` 仍是兩個 key。
+
+第二條，從一份已核可、但 Task 2 違反全域限制的 plan 進 Phase 4：開工前就停下來問；使用者選替代做法後改 plan，並在 `retro.md` 記下「核可後改 plan 1 次」與歸因（plan 階段沒有逐條對照全域限制）。
+
+SCOPE 的「你決定就好」（dry）：提出一行並等一個「好」，沒有派人。提早喊停（dry）：補完歸因、寫 close-out、不刪東西。
+
+### 不指名的請求會不會自己派角色（實跑，現有 playbook）
+
+研究請求：主對話自己查。驗收請求：主對話自己跑。照 brief 實作：主對話自己做，只在驗收時派了 `nl-agents:verifier`。把 model-dispatch 草稿套到一份副本上再 dry 跑九種請求兩次：有寫好 brief 的實作、對照 brief 審 diff、研究落檔、自己改完的驗收、設計取捨，兩次都派到對應的 `nl-agents:*`；整個 PR 的審查、找呼叫點仍走原本的類型。
+
+### 修正（每條都重跑過）
+
+| 缺陷 | 修法 | 重跑 |
+|---|---|---|
+| verifier 的總判定只有 PASS／FAIL，沒有條件失敗但有驗不了的條件時也寫 FAIL | 加 INCOMPLETE；沒給條件時不自己發明條件，自己查到的放 Observations | 沒給條件 → INCOMPLETE 一列；兩條 PASS 一條驗不了 → INCOMPLETE；沒給條件且測試是紅的 → INCOMPLETE，紅燈寫在 Observations |
+| reviewer 缺 diff 時改審 checkout | 缺 brief 或 diff（含只有空白行的 diff）→ 不給判定、說缺什麼；缺 report 不擋 | diff 不存在、diff 只有空白行，兩次都不給判定 |
+| 批註推翻決策且指定了替代做法，仍重跑整個討論 | 指定了要的做法就是 pick：記為使用者的決定、重排 task、說出代價。用問句或「也許」提的不算；沒指定的才回 DECIDE | 指定替代 → 直接改 plan 並列出代價；沒指定 → 回 DECIDE；問句式 REJECT → 回 DECIDE，同一份批註裡明確的 ADD 記為使用者的決定 |
+
+fresh reviewer 審這三處修正，再指出並已修：INCOMPLETE 的定義與「自己查到東西壞了」互相打架、Observations 在輸出格式裡沒有位置、ADD 帶著明確選擇時會被送去重辯、`nl-execute` 沒有處理 reviewer「不給判定」的回覆（補一句：重新產生輸入再派，不算 fix round；`nl-execute` 1.3.0 → 1.3.1，派工模板同步）。
+
+### 仍未驗證
+
+- 討論是否讓設計變好：沒有對照組。只觀察到：五次完整討論的實跑裡，critic 每次都提出了兩位提案者沒提的選項，回應輪每次都至少有一位提案者 REVISE 或 CONCEDE。這說明討論有改變立場，不說明結果比較好。
+- 長 session、context 被壓縮之後流程還守不守得住。
+- 真實規模的 repo（fixture 只有 32 行）。
+- 雲端 session：目前同步到的 plugin 沒有 `nl-agents`，playbook 是 setup script 裡的快照。
+- `nl-execute` 1.3.1 那一句沒有實跑（需要故意弄壞 diff 檔）。

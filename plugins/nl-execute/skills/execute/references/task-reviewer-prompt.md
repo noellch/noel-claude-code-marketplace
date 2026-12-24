@@ -13,7 +13,7 @@ Inputs (all as files — read them):
 Global constraints (the binding requirements — your attention lens):
 <copied verbatim from the plan: exact values, formats, stated relationships>
 
-Report EXACTLY this:
+If the brief or the diff file is missing, unreadable or has no changed lines, give no verdict: say which input is missing and that nothing was reviewed, and do not review the checkout in its place. Otherwise report EXACTLY this:
 
 ## Spec compliance: ✅ / ❌
 - Missing: requirements in the brief not implemented (quote the brief line)

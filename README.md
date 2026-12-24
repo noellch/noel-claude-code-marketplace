@@ -23,7 +23,7 @@ Single-purpose role agents for the nl-* development workflow. Agents only, no sk
 - `nl-agents:researcher` — one research question → a findings file with file:line evidence (no Edit, no Bash)
 - `nl-agents:implementer` — one task brief → commits + a report file, test-first (cannot dispatch other agents)
 - `nl-agents:reviewer` — brief + report + diff → two verdicts, spec compliance and code quality (read-only)
-- `nl-agents:verifier` — acceptance criteria → PASS / FAIL per criterion from commands it runs itself (no Edit, no Write)
+- `nl-agents:verifier` — acceptance criteria → PASS / FAIL / CANNOT VERIFY per criterion from commands it runs itself, overall PASS / FAIL / INCOMPLETE (no Edit, no Write)
 - `nl-agents:architect`, `nl-agents:operator` — design decisions → one proposal file each (and one response file after the critique), one option per decision, from the structural and the production lens (read-only on code)
 - `nl-agents:critic` — the proposals → one critique file: failure scenario, hidden cost and unverified assumptions per option, any simpler option nobody proposed; names no winner
 - Dispatched automatically from each agent's description, or by name; the three discussion agents are named by `nl-research-plan-execute`'s DECIDE step. Design in `docs/specs/2026-12-24-role-agents-design.md`

@@ -28,7 +28,7 @@
 | `nl-agents:researcher` | 一個研究問題、findings 檔路徑 | 一份 findings 檔（Findings／Not found／Open questions） | `tools: Read, Grep, Glob, WebFetch, WebSearch, Write` | sonnet |
 | `nl-agents:implementer` | task brief 路徑、相依介面、報告檔路徑 | 目前 branch 上的 commit 加一份報告檔 | `disallowedTools: Agent`，其餘繼承 | sonnet |
 | `nl-agents:reviewer` | brief、實作報告、diff 三個檔，加 global constraints | 一份 review：spec 判定、品質判定、無法由 diff 驗證的項目 | `tools: Read, Grep, Glob` | sonnet |
-| `nl-agents:verifier` | 驗收條件清單、成品位置、已知的驗證指令 | 逐條 PASS／FAIL／CANNOT VERIFY 的表，附它自己跑出來的證據 | `tools: Read, Grep, Glob, Bash` | sonnet |
+| `nl-agents:verifier` | 驗收條件清單、成品位置、已知的驗證指令 | 逐條 PASS／FAIL／CANNOT VERIFY 的表，附它自己跑出來的證據；總判定 PASS／FAIL／INCOMPLETE（沒有條件失敗、但有條件驗不了時是 INCOMPLETE） | `tools: Read, Grep, Glob, Bash` | sonnet |
 
 - implementer 用排除清單而不是允許清單，因為實作時要用到專案的 MCP 工具（例如查 library 文件）與專案 skill；排除 `Agent` 是為了不讓它再往下派工。
 - frontmatter 的 `model` 是預設值，派工時的 `model` 參數仍可覆寫（`nl-execute` 的 Model selection 照舊適用）。寫死預設值的作用是：漏寫 `model` 時不會繼承到 session 的昂貴模型。

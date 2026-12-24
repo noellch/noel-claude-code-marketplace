@@ -183,7 +183,7 @@ The human adds inline annotations using three markers:
 Free-form notes are also accepted. The cycle:
 
 1. Human adds annotations to `plan.md`
-2. Claude updates plan, addresses all annotations, removes processed markers. An annotation that rejects a design decision, or adds one that qualifies under DECIDE, goes back through DECIDE before the plan is updated
+2. Claude updates plan, addresses all annotations, removes processed markers. An annotation that rejects or adds a design decision and states the option the human wants is a pick: record it as the human's, replan the tasks from it, and say what it costs against the research (a limit it now hits, a task that no longer holds). An option offered as a question or a maybe is not a pick. An annotation that rejects a decision without choosing, or adds one that qualifies under DECIDE and leaves it open, goes back through DECIDE before the plan is updated
 3. Repeat until plan has zero annotations
 4. Human gives explicit approval: "Plan approved"
 
