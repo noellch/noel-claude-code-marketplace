@@ -12,6 +12,20 @@ Claude Code plugins by [noellch](https://github.com/noellch).
 
 ## Available Plugins
 
+### nl-agents
+
+Single-purpose role agents for the nl-* development workflow. Agents only, no skills.
+
+```bash
+/plugin install nl-agents@noel
+```
+
+- `nl-agents:researcher` — one research question → a findings file with file:line evidence (no Edit, no Bash)
+- `nl-agents:implementer` — one task brief → commits + a report file, test-first (cannot dispatch other agents)
+- `nl-agents:reviewer` — brief + report + diff → two verdicts, spec compliance and code quality (read-only)
+- `nl-agents:verifier` — acceptance criteria → PASS / FAIL per criterion from commands it runs itself (no Edit, no Write)
+- Dispatched automatically from each agent's description, or by name; design in `docs/specs/2026-12-24-role-agents-design.md`
+
 ### nl-asana-ticket
 
 Asana ticket creation and issue investigation for Crescendo Lab.

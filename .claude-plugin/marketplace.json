@@ -8,6 +8,13 @@
   },
   "plugins": [
     {
+      "name": "nl-agents",
+      "source": "./plugins/nl-agents",
+      "description": "Single-purpose role agents for the nl-* development workflow: researcher, implementer, reviewer, verifier — each with one deliverable and a tool set limited to it",
+      "license": "MIT",
+      "keywords": ["agents", "subagent", "researcher", "implementer", "reviewer", "verifier", "roles"]
+    },
+    {
       "name": "nl-asana-ticket",
       "source": "./plugins/nl-asana-ticket",
       "description": "Standardized Asana ticket creation with project routing, custom fields, and formatting for Crescendo Lab",
