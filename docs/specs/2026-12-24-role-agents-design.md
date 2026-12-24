@@ -44,7 +44,7 @@
 | `~/.claude/playbooks/model-dispatch.md` §2 | 對照表加四列（本機檔案，不在這個 repo） | 未做 |
 | `~/.claude/playbooks/model-dispatch.md` §7 | 驗收改派 `nl-agents:verifier`（本機檔案，不在這個 repo） | 未做 |
 
-**順序變更（2026-12-24）。** 原訂先點名試派四個角色、確認照定義運作後才接線。使用者決定接線與合併同時進行，所以兩支 skill 的接線先於試派完成；風險由退路承擔。試派仍然要做。
+**順序變更（2026-12-24）。** 原訂先點名試派四個角色、確認照定義運作後才接線。使用者決定接線與合併同時進行，所以兩支 skill 的接線先於試派完成；風險由退路承擔。試派已在同一天補做（headless，見「查證狀態」），四個角色都照定義運作。
 
 **為什麼需要接線。** 測試紀錄在 `tests/fixtures/skill-tdd-log.md`。只靠 description 時，agent 選得到角色（4 次都選對）。但載入 `model-dispatch.md` 之後 3 次都沒選：那份對照表把實作指到 `general-purpose`、審查指到 `pr-review-toolkit:code-reviewer`、理解既有功能指到 `feature-dev:code-explorer`，常駐規則壓過了 description。所以在那份表更新之前，自動調配在使用者的環境裡不會派到這些角色。
 
@@ -101,5 +101,5 @@ verifier 的用途是主對話自己動手改了東西的任務，那不經過�
 | `claude plugin validate` 認得四個 agent | 已驗證：輸出列出 `nl-agents:implementer`、`researcher`、`reviewer`、`verifier`，結果 passed（Claude Code 2.1.358） |
 | 部分 frontmatter 對 plugin agent 無效 | 部分驗證：binary 內有 "ignored for plugin agents" 訊息；欄位清單來自官方文件 `plugins/components`，由 subagent 讀取 |
 | `disallowedTools`、`memory` 的副作用、subagent 無 AskUserQuestion、自動調配依 description | 未自行驗證，來源：subagent 讀官方文件 `sub-agents` |
-| 四個角色實際被派出後的行為 | 未驗證：agent 定義在 session 啟動時載入，要等同步後的新 session |
-| 兩支 skill 接線後選到 `nl-agents:*` | 部分驗證：dry 測試（agent 寫出會發的 Agent call）通過，紀錄在 `tests/fixtures/skill-tdd-log.md`；沒有真的派出過 |
+| 四個角色實際被派出後的行為 | 已驗證一次：headless session 載入 plugin，點名派四個角色各一次，交付物與用到的工具都符合定義。失敗路徑與預設 model 未驗證 |
+| 兩支 skill 接線後選到 `nl-agents:*` | `nl-execute`：已驗證一次，headless 實跑兩個任務，6 次派工全是指名的角色（含一次 fix round）。`nl-research-plan-execute`：只有 dry 測試。紀錄在 `tests/fixtures/skill-tdd-log.md` |

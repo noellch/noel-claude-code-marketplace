@@ -603,10 +603,22 @@ model-invoked（使用者自然會打「簡單說」，不會記指令名）。l
 - 退路原句「→ dispatch `general-purpose` with the same template」連使用者對照表裡的 reviewer 選擇一起蓋掉。改成「this section does not apply. Pick the agent type as you would without it (your standing rules, else `general-purpose`)」。重跑 nl-execute（無 `nl-agents:*`）：`general-purpose`＋`pr-review-toolkit:code-reviewer`，與改動前一致。
 - nl-research-plan-execute 同樣改寫後重跑（無 `nl-agents:*`）：三個 call 是 `general-purpose`，不是改動前的 `feature-dev:code-explorer`。agent 的理由是 skill 仍要求各自的 findings 檔，而 code-explorer 沒有 Write，於是套用 playbook「需要落檔時改派 general-purpose」。留著沒再改：結果落檔，不比改動前差。
 
+## 實跑（headless sonnet，`claude -p --plugin-dir plugins/nl-agents`，fixture＝`make_devrepo.py --reset`）
+
+判定讀 stream-json 紀錄（每個 subagent 的類型、model、用到的工具）與磁碟上的 repo，不看回報。真實的 `model-dispatch.md` 透過全域 CLAUDE.md 載入，兩輪主對話都讀了它。
+
+| 輪 | 做法 | 結果 |
+|---|---|---|
+| 1 | 點名依序派四個角色，做「CSV 加 `average` 欄」 | 四個都派到。researcher：Glob／Grep／Read／Write，findings 三段齊全，並寫明「no command execution available」所以沒跑測試。implementer：先寫測試跑紅、再實作跑綠、commit、報告檔、STATUS: DONE。reviewer：只用 Read／Glob，三段格式一致，兩個 Minor。verifier：只用 Bash，四條都附指令與 exit code，repo 沒有被改動。約 2.5 分鐘、0.62 美元 |
+| 2 | 給 1.3.0 的 SKILL.md 路徑，執行兩個任務的 plan，停在 task review 之後 | 6 次派工全是指名的角色：`nl-agents:implementer` ×3（含一次 fix round）、`nl-agents:reviewer` ×3，model 都明確給 sonnet。Task 2 的 reviewer 提出 Important（有資料的測試裡最大值都在最後一筆），fix round 補了測試，複審通過。ledger 寫了兩個 Minor。磁碟確認：三個 commit、5 tests OK。約 2.3 分鐘、0.81 美元 |
+
 ## 未驗證
 
-- **沒有任何一次真的派到 `nl-agents:*`。** 全部是 dry（寫出會發的 call）。agent 定義在 session 啟動時載入，這個 session 開始時 plugin 還沒合併。
-- agent 清單是手寫的檔案，不是 harness 真正注入的清單；description 是節錄。
-- 每個條件 1–2 次；沒有長對話或 compaction 後的重現。
+- 實跑兩輪的主對話與四個角色都是 sonnet，分不出 frontmatter 的預設 model 與繼承。
+- 沒測失敗路徑：verifier 遇到不通過的條件、implementer 回 NEEDS_CONTEXT 或 BLOCKED、reviewer 被要求跑指令。
+- nl-research-plan-execute 的接線只有 dry，沒有實跑；自動調配（不點名、不經 skill）沒有實跑。
+- 實跑第 2 輪是給 SKILL.md 路徑，不是用 Skill tool 載入已安裝的版本。
+- dry 測試的 agent 清單是手寫的檔案，description 是節錄。
+- 每個條件 1–2 次，任務很小；沒有長對話或 compaction 後的重現。
 - 退路的 nl-research-plan-execute 與改動前行為不同（見 REFACTOR）。
 - 觀察到但沒處理的既有衝突：無 `nl-agents:*` 的一次 run 指出 `task-reviewer-prompt.md`「Do not re-run tests」與 `model-dispatch.md` §7「驗收 agent 自己重跑」互相矛盾，它選了 §7 並改寫模板那一行。這不是本次改動造成的。
