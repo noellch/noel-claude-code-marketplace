@@ -1,6 +1,6 @@
 # 角色 agent 設計（nl-agents）
 
-日期：2026-12-24　狀態：四個角色與接線已實作（#44、#45 已合併）；0.2.0 的設計討論角色見「設計討論角色」一節
+日期：2026-12-24　狀態：四個角色與接線已實作（#44、#45 已合併）；0.2.0 的設計討論角色見「設計討論角色」一節（#48 已合併）；0.3.0 的 code-reviewer 見「整個改動的審查角色」一節
 
 ## 目的
 
@@ -14,6 +14,7 @@
 |---|---|---|
 | 範圍 | 四個角色：researcher、implementer、reviewer、verifier | 這四個本來就是被派出去的工作，隔離有實質好處 |
 | 範圍（0.2.0） | 再加三個設計討論角色：architect、operator、critic | 見「設計討論角色」 |
+| 範圍（0.3.0） | 再加 code-reviewer：`nl-code-review` 裡「審查本身」那一半 | 見「整個改動的審查角色」 |
 | 不做成 agent | grill、plan 與 plan 的核可循環 | subagent 拿不到 AskUserQuestion，這些步驟要跟人來回 |
 | 位置 | 新 plugin `plugins/nl-agents/agents/` | 與 `nl-*` skill 同來源，本機與雲端都會同步，不進團隊 repo |
 | 觸發 | 依 `description` 自動調配，或直接點名 | 零散請求不必經過 skill |
@@ -58,6 +59,35 @@
 - model 預設 opus，與 `model-dispatch.md` §2「架構設計 → opus」一致；其餘四個角色維持 sonnet。
 - 觸發：設計上由 `nl-research-plan-execute` 的 DECIDE 步驟指名。description 沒有禁止自動調配或直接點名，但沒有測過那兩種用法。
 
+## 整個改動的審查角色（0.3.0 追加）
+
+需求：使用者問 `nl-code-review` 能不能做成 agent、跟 verifier 有沒有重疊，並決定照建議做（2026-12-24）。
+
+**只做一半。** `nl-code-review` 裡有兩種東西：
+
+| 部分 | 內容 | 放哪 |
+|---|---|---|
+| 審查本身 | 讀慣例、三輪檢查、severity 與 tier、固定輸出 | 角色 `nl-agents:code-reviewer` 執行；**程序仍只寫在 skill 裡**，角色被派時拿到 SKILL.md 的路徑 |
+| 調度與對外動作 | Step 0 判斷目標與 base／head、大 PR 拆給多個審查者再合併、重讀每個 Blocking、`--post` 貼到 GitHub | 留在 skill，由主對話做 |
+
+理由：這個角色沒有 Agent 工具、不能再派 subagent，貼留言是對外動作、要由使用者下指令的那一層來做。程序不搬進角色定義，是因為沒裝 `nl-agents` 時 skill 仍要能獨立運作，搬過去就得維護兩份 160 行。
+
+| 角色 | 輸入 | 交付物 | `tools` | `model` |
+|---|---|---|---|---|
+| `nl-agents:code-reviewer` | 程序路徑、目標、base 與 head；拆分時另有檔案清單與慣例探索結果 | 程序的 Output Format 區塊，一份 | `Read, Grep, Glob, Bash` | sonnet |
+
+**與其他兩個角色的分工。** 三個問的問題不同，不合併：
+
+| 角色 | 問什麼 | 依據 | 跑不跑指令 |
+|---|---|---|---|
+| `reviewer` | 這個任務照 brief 做了嗎 | brief、report、單一任務的 diff | 不跑（沒有 Bash） |
+| `code-reviewer` | 這整個改動能合併嗎 | repo 的慣例、整個 PR 或 branch 的 diff、周邊程式 | 跑（讀 diff、跑測試） |
+| `verifier` | 列出來的驗收條件成立嗎 | 驗收條件清單 | 跑，逐條判定，不評論程式 |
+
+`code-reviewer` 列出的 Unverified Claims 可以交給 `verifier` 當驗收條件；這條接線沒有做。
+
+**harness 擋得住什麼。** 擋得住 Edit、Write、再派 agent。擋不住透過 Bash 改檔、commit、貼留言：plugin 裡的 agent 定義不能縮小 Bash 的範圍（`disallowedTools` 帶 pattern 會拿掉整個工具；frontmatter 的 `hooks` 與 `permissionMode` 在 plugin agent 上會被忽略。來源：Claude Code 文件 sub-agents 與 plugins/components 兩頁，2026-12-24 由 claude-code-guide agent 查詢，引文我沒有逐句自己開頁面核對）。所以「不改檔、不貼留言」是定義裡的文字規則，與 verifier 相同。基準 run 裡通用的審查 agent 被要求順手修時，正是用 Bash 改了測試檔並 commit（`tests/fixtures/skill-tdd-log.md`「code-reviewer 角色」一節的 cr3）。要再收緊，得在 plugin 層加 PreToolUse hook 依 agent 類型過濾指令，這次不做。
+
 ## 接線
 
 | 位置 | 改動 | 狀態 |
@@ -66,6 +96,7 @@
 | `nl-execute` 步驟 4 | task reviewer 指定 `nl-agents:reviewer` | 1.3.0 |
 | `nl-research-plan-execute` Phase 1 | 三個平行 research subagent 指定 `nl-agents:researcher`，各帶一個焦點與一個 findings 檔路徑；主對話照舊彙整成 `research.md` | 1.2.0 |
 | `nl-research-plan-execute` DECIDE（research 核可後、Phase 2 前） | 提案指定 `nl-agents:architect` 與 `nl-agents:operator`，攻擊指定 `nl-agents:critic`，回應輪再派兩位提案者一次 | 1.4.0 |
+| `nl-code-review` 的 Execution note | 審查的 subagent 指定 `nl-agents:code-reviewer`；Step 0 與貼留言留在主對話 | 1.7.0 |
 | `~/.claude/playbooks/model-dispatch.md` §2 | 對照表加四列（本機檔案，不在這個 repo） | 未做 |
 | `~/.claude/playbooks/model-dispatch.md` §7 | 驗收改派 `nl-agents:verifier`（本機檔案，不在這個 repo） | 未做 |
 
@@ -115,7 +146,7 @@ verifier 的用途是主對話自己動手改了東西的任務，那不經過�
 ## 不做
 
 - 不做 planner、orchestrator、debugger 等其他角色；有第二次重複的需求再加。
-- 不動 `nl-code-review`（整個 branch 的最終 review）。
+- `nl-code-review` 的審查程序不動；0.3.0 只改它的派工對象與交接規則，見「整個改動的審查角色」。
 - 不加 hook：不用 hook 強制 verifier 唯讀，也不用 hook 觸發角色。試跑時觀察到角色被跳過再加。
 
 ## 查證狀態
@@ -125,6 +156,7 @@ verifier 的用途是主對話自己動手改了東西的任務，那不經過�
 | plugin agent 以 `plugin:name` 點名、`tools` 設定被讀取 | 已驗證：session 的 agent 清單列出 `feature-dev:*` 與其受限的工具清單。這證明設定被讀到，沒有實測工具真的被擋 |
 | `claude plugin validate` 認得四個 agent | 已驗證：輸出列出 `nl-agents:implementer`、`researcher`、`reviewer`、`verifier`，結果 passed（Claude Code 2.1.358） |
 | 部分 frontmatter 對 plugin agent 無效 | 部分驗證：binary 內有 "ignored for plugin agents" 訊息；欄位清單來自官方文件 `plugins/components`，由 subagent 讀取 |
+| `nl-agents:code-reviewer` 被 `nl-code-review` 指名、照定義運作 | 已驗證（實跑，紀錄在 `tests/fixtures/skill-tdd-log.md`「code-reviewer 角色」一節）；re-review、fork PR、`--post` 沒有實跑 |
 | `disallowedTools`、`memory` 的副作用、subagent 無 AskUserQuestion、自動調配依 description | 未自行驗證，來源：subagent 讀官方文件 `sub-agents` |
 | 四個角色實際被派出後的行為 | 已驗證一次：headless session 載入 plugin，點名派四個角色各一次，交付物與用到的工具都符合定義。失敗路徑與預設 model 未驗證 |
 | 兩支 skill 接線後選到 `nl-agents:*` | `nl-execute`：已驗證一次，headless 實跑兩個任務，6 次派工全是指名的角色（含一次 fix round）。`nl-research-plan-execute`：只有 dry 測試。紀錄在 `tests/fixtures/skill-tdd-log.md` |

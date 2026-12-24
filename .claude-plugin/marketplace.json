@@ -10,9 +10,9 @@
     {
       "name": "nl-agents",
       "source": "./plugins/nl-agents",
-      "description": "Single-purpose role agents for the nl-* development workflow: researcher, implementer, reviewer, verifier, plus architect, operator and critic for design discussions — each with one deliverable and a tool set limited to it",
+      "description": "Single-purpose role agents for the nl-* development workflow: researcher, implementer, reviewer, verifier, code-reviewer, plus architect, operator and critic for design discussions — each with one deliverable and a tool set limited to it",
       "license": "MIT",
-      "keywords": ["agents", "subagent", "researcher", "implementer", "reviewer", "verifier", "architect", "operator", "critic", "roles"]
+      "keywords": ["agents", "subagent", "researcher", "implementer", "reviewer", "verifier", "code-reviewer", "architect", "operator", "critic", "roles"]
     },
     {
       "name": "nl-asana-ticket",
