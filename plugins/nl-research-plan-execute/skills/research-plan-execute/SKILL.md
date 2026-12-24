@@ -34,16 +34,19 @@ digraph when {
 digraph phases {
     rankdir=TB;
 
+    "SCOPE" [shape=box];
     "RESEARCH" [shape=box style=filled fillcolor=lightyellow];
     "PLAN + ANNOTATE" [shape=box style=filled fillcolor=lightyellow];
     "TICKETS" [shape=box style=filled fillcolor=lightyellow];
     "EXECUTE" [shape=box style=filled fillcolor=lightyellow];
     "VERIFY" [shape=box style=filled fillcolor=lightyellow];
+    "RETRO" [shape=box];
 
     "Human reviews research.md" [shape=diamond];
     "Annotations remain?" [shape=diamond];
     "All tasks pass dual review?" [shape=diamond];
 
+    "SCOPE" -> "RESEARCH" [label="goal and for-whom come from the user"];
     "RESEARCH" -> "Human reviews research.md";
     "Human reviews research.md" -> "PLAN + ANNOTATE" [label="approved"];
     "Human reviews research.md" -> "RESEARCH" [label="gaps found"];
@@ -54,8 +57,26 @@ digraph phases {
     "EXECUTE" -> "All tasks pass dual review?";
     "All tasks pass dual review?" -> "EXECUTE" [label="no — fix"];
     "All tasks pass dual review?" -> "VERIFY" [label="yes"];
+    "VERIFY" -> "RETRO" [label="verification green, before the finish choice"];
+    "EXECUTE" -> "RETRO" [label="run stops early"];
 }
 ```
+
+## Before Phase 1: SCOPE
+
+Research answers "how does the code work", never "what does the user want". Before dispatching anything, write the request back in three lines:
+
+- **Goal** — what the user (or the consuming system) can do when this is done
+- **For whom** — who or what uses it, and where
+- **Out of scope** — what the user said this does not include, else "none stated". Never invent exclusions, and never ask for this line alone.
+
+Goal and For whom come from the user's words or a document they pointed to, not from your inference.
+
+- Both are stated → put the three lines at the top of your first message and go to Phase 1.
+- The goal is stated, For whom would be a guess → ask the user exactly that and wait. Do not dispatch research in the meantime: its focus depends on the answer. When the answer arrives, restate the three lines and go to Phase 1. "You decide" → propose the line and get a yes.
+- The goal itself would be a guess (no concrete outcome is named) → the request is a rough idea, not ready for this workflow. Use `nl-grill` to turn it into a spec, then start here from the spec.
+
+A who / what / why question is never a research focus: code cannot answer it.
 
 ## Phase 1: RESEARCH
 
@@ -73,6 +94,9 @@ After all 3 agents complete, **synthesize** their findings into `research.md`:
 
 ```markdown
 # Research: [Feature Name]
+
+## Scope
+- Goal / For whom / Out of scope — the three lines from SCOPE
 
 ## Architecture Overview
 - Relevant modules, their relationships, data flow
@@ -163,9 +187,25 @@ The controller:
 
 **Controller provides research context to each subagent.** Extract only the sections of `research.md` relevant to that task — do not dump the entire file.
 
+Log every fix round, BLOCKED and post-approval plan edit to `retro.md` as it happens (see RETRO).
+
 ## Phase 5: VERIFY
 
 **REQUIRED:** Use `nl-verify` before claiming done — it gates completion on fresh verification evidence, then guides finishing (deliver via `nl-create-pr`, merge, keep, or discard).
+
+## RETRO: from plan approval to the end
+
+`nl-execute`'s ledger keeps completed tasks and Minor findings. What went wrong along the way lives only in your context, and compaction drops it. Keep it in `retro.md`, in the same directory as `plan.md`; commit it only if `plan.md` is committed.
+
+**Log as it happens.** From plan approval on, append one line the moment any of these occurs: a fix round, a BLOCKED, an edit to `plan.md` after approval (a Phase-3 re-slice counts), a Blocking or Should Fix finding of the final review, a failed check in `nl-verify`, a correction from the user. The line says what happened and in which task.
+
+**Close it out** when `nl-verify`'s verification is green and before its finish choice runs, and also when the run stops early. Merge and discard can remove the worktree and `retro.md` with it; the closing message is then the only copy:
+
+- To each logged line add the earliest step that could have caught it (scope / research / plan / task brief / task review / final review) and what that step lacked. No earlier step could have → "implementation slip".
+- **Counts** — tasks, fix rounds, BLOCKED, post-approval plan edits, final-review findings, verify failures, user corrections.
+- **Next time** — at most three changes, each naming the phase or skill it belongs to. None → say none.
+
+Nothing logged → the counts plus "clean run". Repeat the counts and the changes in your closing message. This is a record, not a gate: do not wait for approval.
 
 ## Rationalization Table
 
@@ -181,9 +221,12 @@ These thoughts mean STOP — you are about to violate the workflow:
 | "Time is tight, skip research" | Research prevents building on wrong assumptions. 15 min research saves hours of rework. |
 | "Tests last is fine, I'll keep testability in mind" | Subagents follow TDD. Tests-first is non-negotiable in execution phase. |
 | "No objections in 5 minutes = plan approved" | Silence is not approval. Wait for explicit "Plan approved" from the human. |
+| "I'll ask the scope question and start research meanwhile" | Research scoped on a guess gets redone. Ask, wait, then dispatch. |
+| "The researchers can find out who the customer is" | That is a product decision, not a fact in the repo. Ask the user. |
 
 ## Red Flags — STOP and Reassess
 
+- Dispatching research while Goal or For whom is still a guess
 - Writing code before `research.md` is approved
 - Writing code before `plan.md` has zero annotations
 - A plan task named after a layer ("the model", "all the endpoints") instead of a demoable capability — slice it vertically (Phase 2)
@@ -212,6 +255,7 @@ These thoughts mean STOP — you are about to violate the workflow:
 - `nl-verify` — Phase 5: verification gate + branch finishing
 
 **Complementary skills:**
+- `nl-grill` — turns a rough idea into a spec before this workflow starts (see SCOPE)
 - `nl-code-review` — broad final whole-branch review inside `nl-execute`
 - `nl-create-pr` — delivery path from `nl-verify`'s finish menu
 

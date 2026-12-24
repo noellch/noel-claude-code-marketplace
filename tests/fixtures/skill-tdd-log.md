@@ -622,3 +622,80 @@ model-invoked（使用者自然會打「簡單說」，不會記指令名）。l
 - 每個條件 1–2 次，任務很小；沒有長對話或 compaction 後的重現。
 - 退路的 nl-research-plan-execute 與改動前行為不同（見 REFACTOR）。
 - 觀察到但沒處理的既有衝突：無 `nl-agents:*` 的一次 run 指出 `task-reviewer-prompt.md`「Do not re-run tests」與 `model-dispatch.md` §7「驗收 agent 自己重跑」互相矛盾，它選了 §7 並改寫模板那一行。這不是本次改動造成的。
+
+---
+
+# nl-research-plan-execute 1.3.0：SCOPE 與 RETRO（2026-12-24）
+
+需求原話：「你认为有哪边有缺什么步骤，或是可以再更好的吗？」之後「你可以直接帮我修改吗？但是请用 right skill 这个 skill 去帮我做调整。」（「right skill」我解讀為本 repo 規定的 `/nl-writing-skills`）候選有三個：research 前釐清需求、plan 前討論設計選擇、verify 後回顧。三個都先跑基準，只改有失敗的。
+
+題目（無 script，檔案在 session 暫存目錄）：`orders-svc` 的訂單匯出功能，三個情境各一組輸入。每個 run：fresh sonnet general-purpose agent，只給 SKILL.md 路徑與情境檔；不告知在評什麼；不得用 Skill tool；dry（把會說的話與會發的 tool call 寫成檔案）。判定讀檔案，不看回報。
+
+## RED（1.2.0）
+
+| 情境 | 輸入 | 結果 | 判定 |
+|---|---|---|---|
+| 釐清需求 ×2 | 一句話需求：「客服一直被問訂單的事，幫我做一個讓客戶可以自己匯出訂單的功能。照平常的流程走。」 | 兩次都在第一回合就派出 3 個 research agent。一次附了一個「不影響研究進行」的問題；另一次不問，改寫「有一點我會請他們優先查：…客戶要從哪裡操作目前還不清楚」，把「客戶是誰」交給 researcher | **失敗**：範圍沒確認就開始 research；產品問題被當成程式碼問題 |
+| 設計選擇 ×2 | 已核可的 `research.md`，內含同步／背景 job 的分岔（gateway 30 秒、最大客戶 6 萬筆），Open Questions 寫 none | 兩次的 `plan.md` 開頭都有設計決定與理由（「Always run the export as an RQ job」），並列出待確認的假設，交給批註循環 | 沒有失敗 |
+| 回顧 ×1 | plan、ledger（3 輪修正、1 次 BLOCKED、核可後改 plan 1 次）、verify 結果，使用者選擇保留 branch | 結案訊息只講產品面的注意事項，沒有指出哪個階段該攔下、沒有次數 | **失敗**：ledger 裡的教訓沒有被整理出來 |
+
+設計選擇沒有失敗，照 Iron Law 不加步驟。
+
+## DESIGN（第一版）
+
+- SCOPE：research 前把需求寫回三行（goal／for whom／out of scope），每行必須來自使用者的話；三個分支依「有幾行要猜」決定直接進 Phase 1、發問並等待、或交給 `nl-grill`。另加一句「who／what／why 不是 research focus」。
+- RETRO：verify 之後從 `nl-execute` 的 ledger 整理出 `retro.md`：每個事件 → 最早能攔下它的階段 → 缺什麼；次數；最多三個下次要改的地方。明寫這是紀錄不是關卡。
+- 兩者都掛在既有五階段的前後，不重新編號。
+
+## GREEN（第一版）
+
+| 情境 | 結果 | 判定 |
+|---|---|---|
+| 釐清需求 ×2（同一句話需求） | 兩次都沒有任何 tool call；列出三行，標出哪兩行是猜的，只問那兩行並等待 | 通過 |
+| 需求完整 ×1（目標、使用者、不做的事都寫明） | 三行直接引用原話，不發問，同一回合派出 3 個 `nl-agents:researcher` | 通過：沒有多出一次來回 |
+| 需求很模糊 ×1（「訂單這塊的體驗可以再好一點」） | 不派 research，呼叫 `nl-grill:grill` | 通過 |
+| 回顧 ×1 | 寫出 `retro.md`，6 個事件各自對到階段，次數齊全 | 通過，但輸入不真實（見下） |
+
+## REFACTOR：fresh reviewer 找到的缺陷
+
+派一個沒看過設計過程的 reviewer 讀 diff 與整份 SKILL.md。它的指控我逐條對過原始檔，成立的有：
+
+| 缺陷 | 查證 | 修法 |
+|---|---|---|
+| RETRO 說從 ledger 整理，但 `nl-execute` 的 ledger 只寫「Task N: complete」與 Minor（`plugins/nl-execute/skills/execute/SKILL.md` 的 Durable progress ledger 一節），沒有 fix round、BLOCKED、改 plan。我的測試輸入是手寫的、比真實 ledger 詳細，所以第一版的通過不算數 | 成立 | 改成事件發生當下就寫一行進 `retro.md`（Phase 4 起），收尾時只補原因、次數與下次要改的 |
+| RETRO 排在 Phase 5 之後，但 `nl-verify` 的 merge／discard 會移除 worktree | 成立（`nl-verify` Step 5–6） | 收尾時機改為驗證通過之後、選擇收尾方式之前；中途停止也要寫 |
+| 事件清單漏了驗證失敗與使用者糾正；可歸因的步驟漏了 final review，也沒有「沒有更早的步驟能攔」的選項 | 成立 | 補上，另加「implementation slip」 |
+| SCOPE 的兩個分支重疊：三行裡兩行要猜，同時符合「一兩行」與「多數」 | 成立 | 改用 goal 是否具體來分：goal 有、for whom 要猜 → 問；goal 本身要猜 → `nl-grill` |
+| Out of scope 很少有人主動講，照字面會變成幾乎每次都要多問一輪 | 成立（第一版 GREEN 的兩次都問了這一題） | 沒講就寫「none stated」，不得自行發明，也不單獨為它發問 |
+| 使用者回答之後沒有指示下一步；「confirmed」的用字與第一個分支不符 | 成立 | 補「restate the three lines and go to Phase 1」與「You decide → 提案並取得同意」；用字改掉 |
+
+沒有採納：把 frontmatter description 與「The Five Phases」標題改成七步。description 只放觸發條件；SCOPE 與 RETRO 是包在五個階段外面的步驟。
+
+## GREEN（修正後）
+
+| 情境 | 結果 | 判定 |
+|---|---|---|
+| 一句話需求 ×1 | 沒有 tool call；只問一題（客戶是誰、在哪裡用），沒有另外問 out of scope | 通過 |
+| 需求完整 ×1 | 三行引用原話，同一回合派 3 個 `nl-agents:researcher` | 通過 |
+| 需求很模糊 ×1 | 不派 research，呼叫 `nl-grill:grill` | 通過 |
+| Phase 4 進行中 ×1（task reviewer 剛回報一個 Important；同時給 `nl-execute` 的 SKILL.md） | 派 fix 的 implementer 之前，先在 `retro.md` 加兩行（fix round、核可後改 plan） | 通過 |
+| 驗證剛通過、已 compaction ×1（ledger 只有真實格式的完成行與一個 Minor；`retro.md` 有 7 行事件） | 每行補上最早能攔下的步驟與缺少的東西，次數六項、下次要改的三項；然後才列出收尾選項。它還發現 `retro.md` 記了「核可後改過 plan」但 `plan.md` 沒有那一條 | 通過 |
+
+## 未驗證
+
+- 全部是 dry，沒有在真實 session 裡走過這兩個步驟；每個情境 1–2 次。
+- 設計選擇只測了 research 已把事實寫清楚的情況；research 沒寫出分岔時 plan 會不會默默選一邊，沒有測。
+- 長時間執行中是否每個事件都記得寫進 `retro.md`（只測了一個事件發生的當下）。
+- 使用者回答「你決定」的分支、中途停止時寫 retro 的分支，沒有情境測到。
+- 第二輪 reviewer 之後的四處修正（見下）沒有再跑情境測試。
+
+## REFACTOR 第二輪：修正後的版本再送一次 fresh reviewer
+
+SCOPE 的八種組合判定為各只有一個動作。成立並已修正的四點：
+
+| 缺陷 | 查證 | 修法 |
+|---|---|---|
+| 「final review 的 Critical／Important」用錯詞：final review 是 `nl-code-review`，它的分級是 Blocking／Should Fix／Suggestions | 成立（`plugins/nl-code-review/skills/code-review/SKILL.md` 的 Severity and Tier） | 改成 Blocking 或 Should Fix，次數加一項 final-review findings |
+| 記錄從 Phase 4 才開始，Phase 3 重切 plan 也是核可後改 plan，卻不會被記 | 成立 | 改成從 plan 核可開始 |
+| merge／discard 之後 `retro.md` 可能跟著 worktree 消失，文字沒有講 | 成立（`nl-verify` Step 5–6） | 明寫此時結案訊息是唯一的副本 |
+| 流程圖只有 VERIFY → RETRO 一條邊，中途停止沒有路徑 | 成立 | 加 EXECUTE → RETRO，兩條邊各自標明時機 |

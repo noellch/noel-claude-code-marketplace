@@ -124,7 +124,9 @@ Structured feature development workflow combining codebase research, annotated p
 ```
 
 - Research phase: deep codebase exploration before planning (three parallel `nl-agents:researcher` when the nl-agents plugin is installed)
+- Scope check before research: goal, for whom, out of scope — asks when "for whom" would be a guess, routes a rough idea to `nl-grill`
 - Annotated plan with human review/approval cycle
+- Retro: fix rounds, BLOCKED, plan edits, final-review findings, verify failures and user corrections are logged to `retro.md` as they happen; after verification each is traced to the step that could have caught it, with counts
 - Subagent-driven execution with code review between tasks
 
 ### nl-resume
