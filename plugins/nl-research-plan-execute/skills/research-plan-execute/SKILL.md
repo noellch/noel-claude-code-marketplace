@@ -57,7 +57,8 @@ digraph phases {
     "EXECUTE" -> "All tasks pass dual review?";
     "All tasks pass dual review?" -> "EXECUTE" [label="no — fix"];
     "All tasks pass dual review?" -> "VERIFY" [label="yes"];
-    "VERIFY" -> "RETRO" [label="verification green, or the run stops early"];
+    "VERIFY" -> "RETRO" [label="verification green, before the finish choice"];
+    "EXECUTE" -> "RETRO" [label="run stops early"];
 }
 ```
 
@@ -192,16 +193,16 @@ Log every fix round, BLOCKED and post-approval plan edit to `retro.md` as it hap
 
 **REQUIRED:** Use `nl-verify` before claiming done — it gates completion on fresh verification evidence, then guides finishing (deliver via `nl-create-pr`, merge, keep, or discard).
 
-## RETRO: from Phase 4 to the end
+## RETRO: from plan approval to the end
 
 `nl-execute`'s ledger keeps completed tasks and Minor findings. What went wrong along the way lives only in your context, and compaction drops it. Keep it in `retro.md`, in the same directory as `plan.md`; commit it only if `plan.md` is committed.
 
-**Log as it happens.** From Phase 4 on, append one line the moment any of these occurs: a fix round, a BLOCKED, an edit to `plan.md` after approval, a Critical or Important finding of the final review, a failed check in `nl-verify`, a correction from the user. The line says what happened and in which task.
+**Log as it happens.** From plan approval on, append one line the moment any of these occurs: a fix round, a BLOCKED, an edit to `plan.md` after approval (a Phase-3 re-slice counts), a Blocking or Should Fix finding of the final review, a failed check in `nl-verify`, a correction from the user. The line says what happened and in which task.
 
-**Close it out** when `nl-verify`'s verification is green and before its finish choice runs (merge and discard can remove the worktree), and also when the run stops early:
+**Close it out** when `nl-verify`'s verification is green and before its finish choice runs, and also when the run stops early. Merge and discard can remove the worktree and `retro.md` with it; the closing message is then the only copy:
 
 - To each logged line add the earliest step that could have caught it (scope / research / plan / task brief / task review / final review) and what that step lacked. No earlier step could have → "implementation slip".
-- **Counts** — tasks, fix rounds, BLOCKED, post-approval plan edits, verify failures, user corrections.
+- **Counts** — tasks, fix rounds, BLOCKED, post-approval plan edits, final-review findings, verify failures, user corrections.
 - **Next time** — at most three changes, each naming the phase or skill it belongs to. None → say none.
 
 Nothing logged → the counts plus "clean run". Repeat the counts and the changes in your closing message. This is a record, not a gate: do not wait for approval.

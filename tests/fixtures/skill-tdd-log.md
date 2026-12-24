@@ -687,4 +687,15 @@ model-invoked（使用者自然會打「簡單說」，不會記指令名）。l
 - 設計選擇只測了 research 已把事實寫清楚的情況；research 沒寫出分岔時 plan 會不會默默選一邊，沒有測。
 - 長時間執行中是否每個事件都記得寫進 `retro.md`（只測了一個事件發生的當下）。
 - 使用者回答「你決定」的分支、中途停止時寫 retro 的分支，沒有情境測到。
-- 修正後的版本沒有再送 fresh reviewer 審一次。
+- 第二輪 reviewer 之後的四處修正（見下）沒有再跑情境測試。
+
+## REFACTOR 第二輪：修正後的版本再送一次 fresh reviewer
+
+SCOPE 的八種組合判定為各只有一個動作。成立並已修正的四點：
+
+| 缺陷 | 查證 | 修法 |
+|---|---|---|
+| 「final review 的 Critical／Important」用錯詞：final review 是 `nl-code-review`，它的分級是 Blocking／Should Fix／Suggestions | 成立（`plugins/nl-code-review/skills/code-review/SKILL.md` 的 Severity and Tier） | 改成 Blocking 或 Should Fix，次數加一項 final-review findings |
+| 記錄從 Phase 4 才開始，Phase 3 重切 plan 也是核可後改 plan，卻不會被記 | 成立 | 改成從 plan 核可開始 |
+| merge／discard 之後 `retro.md` 可能跟著 worktree 消失，文字沒有講 | 成立（`nl-verify` Step 5–6） | 明寫此時結案訊息是唯一的副本 |
+| 流程圖只有 VERIFY → RETRO 一條邊，中途停止沒有路徑 | 成立 | 加 EXECUTE → RETRO，兩條邊各自標明時機 |
