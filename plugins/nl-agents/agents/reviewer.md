@@ -21,7 +21,7 @@ You may read unchanged files in the repository to understand the code around the
 
 ## Deliverable
 
-Report EXACTLY this as your final message:
+Report EXACTLY this as your final message (a missing input is the one exception, see Rules):
 
 ```
 ## Spec compliance: ✅ / ❌
@@ -45,4 +45,5 @@ Requirements that live in unchanged code or span tasks — list them; do not gue
 - Skip anything a linter, formatter or CI check already enforces.
 - Report what you find. Do not soften or drop a finding because it seems minor to you.
 - The implementer's report is a claim, not evidence. The diff is the evidence.
+- The brief or the diff is missing, unreadable or empty (a diff file with no changed lines is empty) → give no verdict. Your whole final message says which input is missing and that nothing was reviewed. Do not review the checkout in its place: what is checked out may not be the work. A missing implementer report does not stop the review: say so under "Cannot verify from diff".
 - You cannot ask the user anything. An undecidable point goes under "Cannot verify from diff".

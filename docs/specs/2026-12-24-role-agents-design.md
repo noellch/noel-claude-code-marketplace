@@ -1,6 +1,6 @@
 # 角色 agent 設計（nl-agents）
 
-日期：2026-12-24　狀態：已實作（#44 角色定義、#45 接線，皆已合併）
+日期：2026-12-24　狀態：四個角色與接線已實作（#44、#45 已合併）；0.2.0 的設計討論角色見「設計討論角色」一節
 
 ## 目的
 
@@ -13,6 +13,7 @@
 | 決策 | 內容 | 理由 |
 |---|---|---|
 | 範圍 | 四個角色：researcher、implementer、reviewer、verifier | 這四個本來就是被派出去的工作，隔離有實質好處 |
+| 範圍（0.2.0） | 再加三個設計討論角色：architect、operator、critic | 見「設計討論角色」 |
 | 不做成 agent | grill、plan 與 plan 的核可循環 | subagent 拿不到 AskUserQuestion，這些步驟要跟人來回 |
 | 位置 | 新 plugin `plugins/nl-agents/agents/` | 與 `nl-*` skill 同來源，本機與雲端都會同步，不進團隊 repo |
 | 觸發 | 依 `description` 自動調配，或直接點名 | 零散請求不必經過 skill |
@@ -27,12 +28,35 @@
 | `nl-agents:researcher` | 一個研究問題、findings 檔路徑 | 一份 findings 檔（Findings／Not found／Open questions） | `tools: Read, Grep, Glob, WebFetch, WebSearch, Write` | sonnet |
 | `nl-agents:implementer` | task brief 路徑、相依介面、報告檔路徑 | 目前 branch 上的 commit 加一份報告檔 | `disallowedTools: Agent`，其餘繼承 | sonnet |
 | `nl-agents:reviewer` | brief、實作報告、diff 三個檔，加 global constraints | 一份 review：spec 判定、品質判定、無法由 diff 驗證的項目 | `tools: Read, Grep, Glob` | sonnet |
-| `nl-agents:verifier` | 驗收條件清單、成品位置、已知的驗證指令 | 逐條 PASS／FAIL／CANNOT VERIFY 的表，附它自己跑出來的證據 | `tools: Read, Grep, Glob, Bash` | sonnet |
+| `nl-agents:verifier` | 驗收條件清單、成品位置、已知的驗證指令 | 逐條 PASS／FAIL／CANNOT VERIFY 的表，附它自己跑出來的證據；總判定 PASS／FAIL／INCOMPLETE（沒有條件失敗、但有條件驗不了時是 INCOMPLETE） | `tools: Read, Grep, Glob, Bash` | sonnet |
 
 - implementer 用排除清單而不是允許清單，因為實作時要用到專案的 MCP 工具（例如查 library 文件）與專案 skill；排除 `Agent` 是為了不讓它再往下派工。
 - frontmatter 的 `model` 是預設值，派工時的 `model` 參數仍可覆寫（`nl-execute` 的 Model selection 照舊適用）。寫死預設值的作用是：漏寫 `model` 時不會繼承到 session 的昂貴模型。
 - 四個角色都不設 `memory`、`permissionMode`、`hooks`，原因見「已知限制」。
 - 固定規則的來源：implementer 與 reviewer 的本體取自 `nl-execute/skills/execute/references/` 的兩份模板；verifier 取自 `nl-verify` Part 1 與 `model-dispatch.md` §7；researcher 與 verifier 的回報格式取自 `model-dispatch.md` §5。
+
+## 設計討論角色（0.2.0 追加）
+
+需求原話：「派好几个 agent 去做讨论的时候，这几个 agent 他是有角色的吗」「我觉得后者好像比较好」（固定角色，寫成 agent 定義）。
+
+**為什麼要有這一步。** 同一份已核可的 research、同一支 skill，兩次基準 run 寫出的 plan 做了相反的設計選擇（一次選頁面內下載，一次選寄 email 連結），而且都只把選中的那一個寫進 plan。使用者在批註階段看到的是一個由作者自己辯護的選項。
+
+| 角色 | 交付物 | 視角 | `tools` | `model` |
+|---|---|---|---|---|
+| architect | 一份 proposal 檔，每個決策一個選項；回應輪另寫一份 response 檔 | 結構：責任該放哪、是否符合既有 pattern、下一個可能的變更要花多少 | `Read, Grep, Glob, Write` | opus |
+| operator | 一份 proposal 檔，每個決策一個選項；回應輪另寫一份 response 檔 | 上線後：負載、失敗時使用者看到什麼、on-call 怎麼查、rollout 與 rollback | `Read, Grep, Glob, Write` | opus |
+| critic | 一份 critique 檔，不提自己的選項、不選贏家 | 對兩份 proposal 各找具體的失敗情境、隱藏成本、未查證的假設；指出漏掉的更簡單選項 | `Read, Grep, Glob, Write` | opus |
+
+**討論怎麼進行。** subagent 之間不能直接對話，由主對話轉交檔案：architect 與 operator 平行各提一份（互相看不到）→ critic 讀兩份後攻擊 → 兩位提案者各回應一次，寫在各自的 response 檔（HOLD／REVISE／CONCEDE）→ 主對話整理成 `decisions.md` 比較表與建議，交給使用者選。回應只有一輪。
+
+**與原判準的關係。** 原判準是「約束能由 harness 強制時才做成 agent」。這三個角色由 harness 強制的只有工具清單（沒有 Edit、沒有 Bash、不能再派 subagent）與 model。它們有 Write，所以「只寫指定的那個檔案」與 researcher 一樣是文字規範，不是強制；視角本身也是 system prompt，不是強制。做成定義的理由是使用者要每次討論用同一套固定觀點，而不是派工時臨時給的指示。
+
+**取捨。**
+
+- 沒有獨立的「最簡單做法」角色。語音討論中出現過兩組提案（架構師／務實派／批評者，以及架構師／維運／挑錯的），這裡採後者；「有沒有更簡單的選項沒人提」由 critic 的 `Missing option` 一節負責。
+- 成本：有符合條件的決策時，每個功能多 5 次派工，預設 opus。沒有符合條件的決策就整步跳過。
+- model 預設 opus，與 `model-dispatch.md` §2「架構設計 → opus」一致；其餘四個角色維持 sonnet。
+- 觸發：設計上由 `nl-research-plan-execute` 的 DECIDE 步驟指名。description 沒有禁止自動調配或直接點名，但沒有測過那兩種用法。
 
 ## 接線
 
@@ -41,6 +65,7 @@
 | `nl-execute` 步驟 1、5 | implementer 與 fix subagent 指定 `nl-agents:implementer` | 1.3.0 |
 | `nl-execute` 步驟 4 | task reviewer 指定 `nl-agents:reviewer` | 1.3.0 |
 | `nl-research-plan-execute` Phase 1 | 三個平行 research subagent 指定 `nl-agents:researcher`，各帶一個焦點與一個 findings 檔路徑；主對話照舊彙整成 `research.md` | 1.2.0 |
+| `nl-research-plan-execute` DECIDE（research 核可後、Phase 2 前） | 提案指定 `nl-agents:architect` 與 `nl-agents:operator`，攻擊指定 `nl-agents:critic`，回應輪再派兩位提案者一次 | 1.4.0 |
 | `~/.claude/playbooks/model-dispatch.md` §2 | 對照表加四列（本機檔案，不在這個 repo） | 未做 |
 | `~/.claude/playbooks/model-dispatch.md` §7 | 驗收改派 `nl-agents:verifier`（本機檔案，不在這個 repo） | 未做 |
 
