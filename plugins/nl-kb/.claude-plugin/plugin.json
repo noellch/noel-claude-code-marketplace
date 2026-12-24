@@ -1,6 +1,6 @@
 {
   "name": "nl-kb",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Personal knowledge base workflow: collect raw resources and compile into structured wiki",
   "author": {
     "name": "noellch",

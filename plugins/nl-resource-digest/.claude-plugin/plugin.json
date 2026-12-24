@@ -1,6 +1,6 @@
 {
   "name": "nl-resource-digest",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Deep analysis of public resources (URLs, articles, GitHub repos, tweets, tech news) with structured summaries, critical opinions, pros/cons, and actionable insights",
   "author": {
     "name": "noellch",

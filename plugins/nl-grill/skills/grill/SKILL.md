@@ -41,7 +41,7 @@ Each step ends on a checkable completion criterion.
    *Done when:* the user approves every section.
 5. **Write the spec** — save to `docs/**/YYYY-MM-DD-<topic>-design.md` (or the repo's convention). Self-review for placeholders, contradictions, scope creep, ambiguity; fix inline. Ask the user to review the file.
    *Done when:* the spec is committed and the user approves the written spec.
-6. **Hand off to planning** — point to `nl-research-plan-execute` (or `superpowers:writing-plans`). Do NOT start implementing here.
+6. **Hand off to planning** — point to `nl-research-plan-execute`; a spec too small for it (fewer than 3 independent tasks) is implemented directly from the spec, in a new step the user starts. Do NOT start implementing here.
 
 ## Red flags — STOP
 

@@ -15,12 +15,12 @@ Structured feature development: research the codebase, build an annotated plan w
 digraph when {
     "Feature request received" [shape=diamond];
     "Estimate >= 3 independent tasks?" [shape=diamond];
-    "Skip — use writing-plans or direct implementation" [shape=box];
+    "Skip — implement directly; a few lines of plan in chat is enough" [shape=box];
     "research-plan-execute" [shape=box style=filled fillcolor=lightgreen];
 
     "Feature request received" -> "Estimate >= 3 independent tasks?";
     "Estimate >= 3 independent tasks?" -> "research-plan-execute" [label="yes"];
-    "Estimate >= 3 independent tasks?" -> "Skip — use writing-plans or direct implementation" [label="no"];
+    "Estimate >= 3 independent tasks?" -> "Skip — implement directly; a few lines of plan in chat is enough" [label="no"];
 }
 ```
 

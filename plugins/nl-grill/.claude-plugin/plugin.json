@@ -1,6 +1,6 @@
 {
   "name": "nl-grill",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Relentless one-at-a-time interrogation that turns a rough idea into an approved, written spec — a grilling engine fused with a brainstorming pipeline, with an explicit problem-vs-solution split",
   "author": {
     "name": "noellch",

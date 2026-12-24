@@ -105,7 +105,7 @@ gh pr create --base "$BASE" --title "<type>(<scope>): <short description>" --bod
 - Title < 70 chars, English unless the repo says otherwise.
 - `body.md` is the repo's PR template filled in, in the repo's PR language; with no template, use the default below. No `[placeholder]` or `<!-- -->` hint may survive into the posted body; an unknown section (an Asana link you do not have) is written as "待補：…" rather than left as the template's comment.
 - `--draft` when the repo has a test command and you did not run it, or the user called it WIP. A repo with no test command gets a normal PR; the `Tests:` line already says so.
-- Print the PR URL. Then hand off: CI watching → `babysit-pr`; attach to the Asana task → `cl-asana-pr`.
+- Print the PR URL. Then name what is still open, as offers and without starting either: watching CI until it is green, and linking the PR on its Asana task when the work has one.
 
 Default body when the repo has no template:
 
