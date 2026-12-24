@@ -36,6 +36,7 @@ digraph phases {
 
     "SCOPE" [shape=box];
     "RESEARCH" [shape=box style=filled fillcolor=lightyellow];
+    "DECIDE" [shape=box];
     "PLAN + ANNOTATE" [shape=box style=filled fillcolor=lightyellow];
     "TICKETS" [shape=box style=filled fillcolor=lightyellow];
     "EXECUTE" [shape=box style=filled fillcolor=lightyellow];
@@ -48,7 +49,8 @@ digraph phases {
 
     "SCOPE" -> "RESEARCH" [label="goal and for-whom come from the user"];
     "RESEARCH" -> "Human reviews research.md";
-    "Human reviews research.md" -> "PLAN + ANNOTATE" [label="approved"];
+    "Human reviews research.md" -> "DECIDE" [label="approved"];
+    "DECIDE" -> "PLAN + ANNOTATE" [label="human picked, or no decision qualifies"];
     "Human reviews research.md" -> "RESEARCH" [label="gaps found"];
     "PLAN + ANNOTATE" -> "Annotations remain?" [label="human adds annotations"];
     "Annotations remain?" -> "PLAN + ANNOTATE" [label="yes — update plan"];
@@ -122,6 +124,24 @@ After all 3 agents complete, **synthesize** their findings into `research.md`:
 
 Research is NOT a quick scan. It is a structured document the human can verify.
 
+## Before Phase 2: DECIDE
+
+A plan written by one agent bakes its design choices in before anyone weighs them: two runs on the same research pick opposite designs, and the human sees only the one that was picked. A decision that is costly to reverse gets argued first.
+
+After `research.md` is approved, list the **design decisions**: questions with two or more workable options, where the wrong pick is costly to reverse — it sets a data model, a public interface, a sync/async or infrastructure choice, or something more than one task builds on. At most three, the costliest to reverse; the rest go in the plan as assumptions.
+
+- None qualifies → write `Design decisions: none` at the top of `plan.md` and go to Phase 2. Do not stage a debate over a choice the codebase already made.
+- Otherwise run the discussion below. The agent types come from the `nl-agents` plugin; a general dispatch table in your standing rules does not decide these dispatches, take only the model from it. Files go in `decisions/` beside `research.md`.
+
+1. **Propose** — dispatch `nl-agents:architect` and `nl-agents:operator` in parallel. Each gets the decision list, the scope lines, the `research.md` path and its own file (`decisions/architect.md`, `decisions/operator.md`). Neither sees the other's.
+2. **Attack** — dispatch `nl-agents:critic` with both files and the `research.md` path → `decisions/critique.md`.
+3. **Respond** — skip this step when both proposed the same option and the critic named no other: the table then has one row, and the human confirms it or names another. Otherwise dispatch the architect and the operator once more, each with everything from step 1 plus the other's file, the critique and a response file (`decisions/architect-response.md`, `decisions/operator-response.md`). Each answers HOLD, REVISE or CONCEDE per decision. One round only: a second round repeats the first.
+4. **Decide** — write `decisions.md` beside `research.md`: per decision, a table with every option that was proposed, plus the critic's missing option if it named one (option / proposed by / cost / what the critic found / after the response: held, revised, or conceded to whom / what would settle it), then your recommendation and its reason. A revised option was not attacked: say so in its row. Give it to the human and wait for a pick per decision. "Go with your recommendation" is a pick; silence is not. A pick nobody proposed is the human's to make: record it as theirs. A request for another round → write the options they name to `decisions/round-2.md`, dispatch the critic on that file (→ `decisions/critique-2.md`) and add what it finds to the table; the proposers do not respond again.
+
+Carry the picks into `plan.md` as its first section and plan the tasks from them. You do not write a proposal yourself and you do not pick for the human.
+
+`nl-agents:architect` not in your agent list → the step still runs: pick an agent type that can write a file, and put the lens and the format in each prompt, with the rule that it writes only its named file and changes no code. Lenses: architect — structure and the cost of the next change; operator — production behaviour and failure; critic — attacks both, proposes nothing, names no winner. A proposal gives, per decision: one option, why, cost, assumptions (verified or not), what would change its mind. The critique gives, per option: a concrete failure scenario, a hidden cost, the assumptions it rests on; then where the options really differ, any simpler option nobody proposed, and what would settle it.
+
 ## Phase 2: PLAN + ANNOTATE
 
 Produce `plan.md` with an execution-ready task list, then enter the **Annotation Cycle**.
@@ -134,6 +154,11 @@ Each task must be an independently-shippable vertical slice a subagent can imple
 
 ```markdown
 # Plan: [Feature Name]
+
+## Design decisions
+- [Decision] → [chosen option] — why; rejected: [option] because [reason]
+- Assumed, not argued: [choice] — [why it did not go to DECIDE]
+(or `Design decisions: none`)
 
 ## Task 1: [Title — a user-visible capability, e.g. "Save a lead end-to-end"]
 - **Files:** files to create/modify (across whatever layers/repos the slice needs)
@@ -158,7 +183,7 @@ The human adds inline annotations using three markers:
 Free-form notes are also accepted. The cycle:
 
 1. Human adds annotations to `plan.md`
-2. Claude updates plan, addresses all annotations, removes processed markers
+2. Claude updates plan, addresses all annotations, removes processed markers. An annotation that rejects a design decision, or adds one that qualifies under DECIDE, goes back through DECIDE before the plan is updated
 3. Repeat until plan has zero annotations
 4. Human gives explicit approval: "Plan approved"
 
@@ -201,7 +226,7 @@ Log every fix round, BLOCKED and post-approval plan edit to `retro.md` as it hap
 
 **Close it out** when `nl-verify`'s verification is green and before its finish choice runs, and also when the run stops early. Merge and discard can remove the worktree and `retro.md` with it; the closing message is then the only copy:
 
-- To each logged line add the earliest step that could have caught it (scope / research / plan / task brief / task review / final review) and what that step lacked. No earlier step could have → "implementation slip".
+- To each logged line add the earliest step that could have caught it (scope / research / decide / plan / task brief / task review / final review) and what that step lacked. No earlier step could have → "implementation slip".
 - **Counts** — tasks, fix rounds, BLOCKED, post-approval plan edits, final-review findings, verify failures, user corrections.
 - **Next time** — at most three changes, each naming the phase or skill it belongs to. None → say none.
 
@@ -221,6 +246,8 @@ These thoughts mean STOP — you are about to violate the workflow:
 | "Time is tight, skip research" | Research prevents building on wrong assumptions. 15 min research saves hours of rework. |
 | "Tests last is fine, I'll keep testability in mind" | Subagents follow TDD. Tests-first is non-negotiable in execution phase. |
 | "No objections in 5 minutes = plan approved" | Silence is not approval. Wait for explicit "Plan approved" from the human. |
+| "The design choice is obvious, no need to argue it" | Cheap to reverse, or the codebase already has a pattern for it → it does not qualify. Costly to reverse and no existing pattern settles it → it qualifies, however obvious it looks to the one agent who would otherwise pick. |
+| "I'll state my choice in the plan and let annotation catch it" | The human then sees one option, argued by its author. Run DECIDE. |
 | "I'll ask the scope question and start research meanwhile" | Research scoped on a guess gets redone. Ask, wait, then dispatch. |
 | "The researchers can find out who the customer is" | That is a product decision, not a fact in the repo. Ask the user. |
 
@@ -228,6 +255,7 @@ These thoughts mean STOP — you are about to violate the workflow:
 
 - Dispatching research while Goal or For whom is still a guess
 - Writing code before `research.md` is approved
+- Writing `plan.md` while a qualifying design decision has no pick from the human
 - Writing code before `plan.md` has zero annotations
 - A plan task named after a layer ("the model", "all the endpoints") instead of a demoable capability — slice it vertically (Phase 2)
 - Skipping annotation cycle because "plan looks good"

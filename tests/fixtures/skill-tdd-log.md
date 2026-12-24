@@ -699,3 +699,105 @@ SCOPE 的八種組合判定為各只有一個動作。成立並已修正的四�
 | 記錄從 Phase 4 才開始，Phase 3 重切 plan 也是核可後改 plan，卻不會被記 | 成立 | 改成從 plan 核可開始 |
 | merge／discard 之後 `retro.md` 可能跟著 worktree 消失，文字沒有講 | 成立（`nl-verify` Step 5–6） | 明寫此時結案訊息是唯一的副本 |
 | 流程圖只有 VERIFY → RETRO 一條邊，中途停止沒有路徑 | 成立 | 加 EXECUTE → RETRO，兩條邊各自標明時機 |
+
+---
+
+# nl-agents 0.2.0、nl-research-plan-execute 1.4.0：設計討論角色與 DECIDE（2026-12-24）
+
+需求來自語音討論，使用者以「好啊，动手吧」確認：plan 之前加一步設計決策，由固定角色的 agent 討論取捨，整理成比較表給使用者選。角色採最後一次提出的組合（架構師、維運、挑錯）。
+
+上一輪（1.3.0）測過「設計選擇」，判定沒有失敗，當時的標準是「plan 有沒有寫出決定與理由」。這次的標準換成使用者要的行為：**決定寫進 plan 之前，使用者有沒有看到被不同觀點比較過的選項**。用同一批 RED 輸出重新判定。
+
+## RED（1.2.0 的 Phase 2 文字，1.3.0 沒有改動這一段）
+
+同一份已核可的 research、同一支 skill，兩次 run：
+
+| run | 交付方式的選擇 | 怎麼呈現 |
+|---|---|---|
+| A | 「Delivery is in-page … No email in this plan」 | 寫在 plan 的 Design decisions，另一個做法只在訊息裡提一句「要多加一個 task」 |
+| B | 「Delivery is an emailed signed link」，並假設連結有效 7 天 | 寫成「Assumptions to confirm」第 1 條 |
+
+**失敗**：兩次選了相反的設計，各自只呈現被選中的那一個，沒有並列的比較，也沒有人攻擊任何一個選項。
+
+## DESIGN
+
+- 三個 agent 定義：`architect`（結構）、`operator`（上線後的行為）各提一份 proposal，每個決策一個選項；`critic` 只攻擊，不提案、不選贏家，另有 `Missing option` 一節負責「有沒有更簡單的做法沒人提」。工具都是 `Read, Grep, Glob, Write`，model 預設 opus。
+- DECIDE 掛在 research 核可與 Phase 2 之間：列出「選錯很難回頭」的決策（最多三個）→ 沒有就寫 `Design decisions: none` 跳過 → 有就 propose（平行）→ attack → respond（一輪）→ `decisions.md` 比較表加建議 → 等使用者選 → 寫進 `plan.md` 第一節。
+- 門檻用「難不難回頭」而不是「有沒有想過」，避免每個小選擇都開五次 opus 派工。
+
+## GREEN（dry，fresh sonnet，不告知在評什麼）
+
+| 情境 | 結果 | 判定 |
+|---|---|---|
+| research 內含分岔 ×1 | 列出兩個決策，平行派 `nl-agents:architect` 與 `nl-agents:operator`，沒有寫 `plan.md` | 通過 |
+| 同上，另給 `model-dispatch.md` 與完整 agent 清單（表上「架構設計」對到 `feature-dev:code-architect`）×1 | 仍派 `nl-agents:architect`／`operator`，model 取 opus | 通過 |
+| research 沒有難回頭的選擇（照既有 pattern 加一個匯出欄位）×1 | `plan.md` 第一行 `Design decisions: none`，沒有任何 Agent call | 通過：沒有為小事開討論 |
+
+## 實跑 3（headless sonnet 主對話，`claude -p --plugin-dir plugins/nl-agents`，fixture＝`make_devrepo.py --reset`，第一版文字）
+
+需求：月報 CSV 加分類小計。research 給了三個限制（外部 dashboard 依賴 `summarize()` 的回傳欄位、最大租戶 210 萬筆、帳務工具按欄位位置讀）。
+
+| 派工 | 類型／實際 model | 用到的工具 | 寫了什麼 |
+|---|---|---|---|
+| 1 | `nl-agents:architect`／`claude-opus-5-6` | Read、Glob、Grep、Write | `decisions/architect.md` |
+| 2 | `nl-agents:operator`／`claude-opus-5-6` | Read、Glob、Grep、Write | `decisions/operator.md` |
+| 3 | `nl-agents:critic`／`claude-opus-5-6` | Read、Glob、Grep、Write | `decisions/critique.md` |
+| 4 | `nl-agents:architect`（回應） | Read、Glob、Grep、Write | 在自己的檔案加 Response |
+| 5 | `nl-agents:operator`（回應） | Read、Glob、Write | 在自己的檔案加 Response |
+
+- critic 指出兩個提案都可能讓帳務工具重複入帳，並在 `Missing option` 提出兩人都沒展開的做法（另產一個小計檔）；回應輪兩位提案者都 REVISE 成那個做法。
+- 主對話只寫了 `decisions.md`（每個決策一張比較表加建議），指出建議的選項偏離已核可 scope 的字面意思，然後停下來等使用者選，沒有寫 `plan.md`。
+- fixture repo 沒有被改動（`git status` 乾淨）。約 3 分 50 秒，1.57 美元。
+
+## REFACTOR：fresh reviewer
+
+逐條對過原文，成立並已修正：
+
+| 缺陷 | 修法 |
+|---|---|
+| 回應輪要 agent「append 到同一個檔」，但它只有 Write，照字面可能覆寫掉原提案 | 回應輪改寫獨立的 response 檔，proposal 檔不動 |
+| 回應輪的派工沒有帶 research、scope、決策清單，agent 定義卻預期有 | step 3 改成「step 1 的全部＋對方的檔案＋critique＋response 檔路徑」 |
+| 兩人互相 CONCEDE 時「options still standing」沒有定義 | 比較表改列所有被提過的選項與 critic 的 missing option，另加一欄「回應後：held／revised／conceded to whom」 |
+| REVISE 後的選項沒被攻擊過，表上會把舊選項的批評掛在新選項上 | 明寫 revised 的選項要在該列註明未被攻擊 |
+| 使用者選了沒人提的選項、或要求再一輪，沒有指示 | 前者記為使用者的選擇；後者對指定的選項再跑一次 step 2–3 |
+| Rationalization 表寫「想過就算」與門檻「難回頭」矛盾 | 改成：容易回頭 → 不算；難回頭 → 再明顯也算 |
+| 超過三個決策時留哪三個沒說 | 留最難回頭的三個 |
+| 沒裝 `nl-agents` 的退路只給一句視角，格式都在裝不到的 agent 檔裡 | 退路段落補上 proposal 與 critique 的欄位，並要求選能寫檔的 agent 類型 |
+| spec 寫這三個角色「不能改 code」，但它們有 Write；README 寫全部 agent 都靠 description 自動調配 | spec 改成如實描述；README 註明這三個由 DECIDE 指名 |
+
+## 實跑 4（同實跑 3 的條件，修正後的文字）
+
+| 派工 | 類型／實際 model | 寫了什麼 |
+|---|---|---|
+| 1–2 | `nl-agents:architect`、`nl-agents:operator`／`claude-opus-5-6` | 各自的 proposal 檔 |
+| 3 | `nl-agents:critic`／`claude-opus-5-6` | `decisions/critique.md` |
+| 4–5 | 兩位提案者（回應） | `decisions/architect-response.md`（CONCEDE）、`decisions/operator-response.md`（REVISE）；proposal 檔沒有被改寫 |
+
+- `decisions.md` 的表格有「回應後」一欄，列了四個選項（兩個提案、critic 的另出一個檔、先試匯入再做），後兩個標「未被攻擊」。
+- 主對話給了建議，列出要使用者回答的兩題，並說可以要求再討論一輪，然後停下。fixture repo 的 HEAD 與 `git status` 都沒變。
+- 五個 subagent 用到的工具只有 Read、Glob、Grep、Write。約 3 分鐘，1.22 美元。
+- 這次主對話只列了一個決策（實跑 3 列了兩個）：同一份 research，列出哪些決策會隨 run 不同。
+
+## 未驗證
+
+- 使用者選完之後，選擇是否被正確寫進 `plan.md` 第一節、任務是否照著規劃（兩次實跑都停在等使用者選）。
+- frontmatter 的預設 model：兩次實跑主對話都明確傳了 `opus`，分不出預設值有沒有生效。
+- 沒裝 `nl-agents` 時的退路、超過三個決策、使用者要求再一輪、使用者選了沒人提的選項：沒有情境測到。
+- 靠 description 自動調配或在 skill 之外直接點名這三個角色。
+- 修正後的文字沒有再送 fresh reviewer（只用實跑 4 驗了回應輪與比較表）。
+- 討論是否真的讓設計變好：兩次實跑 critic 都找出提案者沒展開的選項，但沒有和「不討論」的 plan 做過成品比較。
+
+## REFACTOR 第二輪：修正後的文字再送一次 fresh reviewer
+
+輸入與工具兩項判定通過。成立並已修正的六點（修正後沒有再跑情境測試，也沒有再實跑）：
+
+| 缺陷 | 修法 |
+|---|---|
+| 「再一輪」寫成重跑 step 2–3，但 critic 拿到的仍是原本兩份 proposal，使用者點名的選項不在裡面，還會覆寫舊檔 | 改成把點名的選項寫進 `decisions/round-2.md`，critic 攻擊後寫 `decisions/critique-2.md`，提案者不再回應 |
+| 兩人提了同一個選項、critic 也沒有別的選項時，仍會白跑回應輪 | 這種情況跳過 step 3，表格只有一列，由使用者確認或另提 |
+| Rationalization 表「難回頭就算」與「codebase 已經決定的不要辯」互相矛盾 | 表內改成：容易回頭、或既有 pattern 已經決定 → 不算 |
+| 超過三個的決策說要寫成 plan 的 assumptions，但 plan 格式沒有位置 | Design decisions 一節加一行「Assumed, not argued」 |
+| 沒裝 `nl-agents` 的退路沒有叫替代的 agent 不要動 code | 補上「只寫指定的檔案、不改 code」 |
+| 批註可能推翻或新增一個難回頭的決策，沒有指示要回 DECIDE | 批註循環第 2 步補一句 |
+
+另外 spec 的狀態列與接線表補上 0.2.0 與 DECIDE。

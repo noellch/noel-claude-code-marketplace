@@ -1,6 +1,6 @@
 {
   "name": "nl-research-plan-execute",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Structured feature development workflow: codebase research, annotated planning with human review cycles, ticket slicing, subagent-driven execution with dual review gates, and a verification gate — orchestrated through the nl-* skills",
   "author": {
     "name": "noellch",

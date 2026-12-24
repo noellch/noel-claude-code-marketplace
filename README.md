@@ -24,7 +24,9 @@ Single-purpose role agents for the nl-* development workflow. Agents only, no sk
 - `nl-agents:implementer` — one task brief → commits + a report file, test-first (cannot dispatch other agents)
 - `nl-agents:reviewer` — brief + report + diff → two verdicts, spec compliance and code quality (read-only)
 - `nl-agents:verifier` — acceptance criteria → PASS / FAIL per criterion from commands it runs itself (no Edit, no Write)
-- Dispatched automatically from each agent's description, or by name; design in `docs/specs/2026-12-24-role-agents-design.md`
+- `nl-agents:architect`, `nl-agents:operator` — design decisions → one proposal file each (and one response file after the critique), one option per decision, from the structural and the production lens (read-only on code)
+- `nl-agents:critic` — the proposals → one critique file: failure scenario, hidden cost and unverified assumptions per option, any simpler option nobody proposed; names no winner
+- Dispatched automatically from each agent's description, or by name; the three discussion agents are named by `nl-research-plan-execute`'s DECIDE step. Design in `docs/specs/2026-12-24-role-agents-design.md`
 
 ### nl-asana-ticket
 
@@ -124,6 +126,7 @@ Structured feature development workflow combining codebase research, annotated p
 ```
 
 - Research phase: deep codebase exploration before planning (three parallel `nl-agents:researcher` when the nl-agents plugin is installed)
+- Design discussion before the plan: decisions that are costly to reverse go to `nl-agents:architect` / `operator` / `critic` (propose, attack, respond once); you pick from a comparison table
 - Scope check before research: goal, for whom, out of scope — asks when "for whom" would be a guess, routes a rough idea to `nl-grill`
 - Annotated plan with human review/approval cycle
 - Retro: fix rounds, BLOCKED, plan edits, final-review findings, verify failures and user corrections are logged to `retro.md` as they happen; after verification each is traced to the step that could have caught it, with counts
