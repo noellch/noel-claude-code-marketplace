@@ -17,6 +17,7 @@
 | 位置 | 新 plugin `plugins/nl-agents/agents/` | 與 `nl-*` skill 同來源，本機與雲端都會同步，不進團隊 repo |
 | 觸發 | 依 `description` 自動調配，或直接點名 | 零散請求不必經過 skill |
 | 順序與關卡 | 留在 `nl-research-plan-execute`、`nl-execute`、`nl-verify` | 不寫下來就是交給主 agent 臨場判斷，會漏關卡 |
+| verifier 的觸發 | `model-dispatch.md` §7，不接進 `nl-verify` | `nl-verify` 要主對話自己跑驗證，見「`nl-verify` 不接 verifier」 |
 | reviewer 形態 | 一個 agent，一份報告含兩個判定（spec、品質） | 沿用 `nl-execute` 現行的合併做法；拆成兩個 agent 會讓每個任務多派一次 |
 
 ## 角色規格
@@ -33,22 +34,34 @@
 - 四個角色都不設 `memory`、`permissionMode`、`hooks`，原因見「已知限制」。
 - 固定規則的來源：implementer 與 reviewer 的本體取自 `nl-execute/skills/execute/references/` 的兩份模板；verifier 取自 `nl-verify` Part 1 與 `model-dispatch.md` §7；researcher 與 verifier 的回報格式取自 `model-dispatch.md` §5。
 
-## skill 接線（後續 PR，本次不做）
+## 接線（後續，本次不做）
 
-這個 repo 修改 skill 要走 `/nl-writing-skills` 的 TDD 流程，所以接線另開 PR。在那之前，四個角色只能靠自動調配或點名使用。
+順序：先合併本 plugin，同步後開新 session 點名試派四個角色各一次，確認它們照定義運作，再做下面的接線。現有流程是能用的，還沒驗證過的角色不先寫死進 skill。
 
-| 檔案 | 改動 |
+目前所有 `nl-*` skill 都沒有指名任何 `subagent_type`，派誰由主對話決定，所以接線是新增約束，不與現有設定衝突。
+
+| 位置 | 改動 |
 |---|---|
-| `nl-research-plan-execute` Phase 1 | 三個平行 research subagent 指定 `subagent_type: nl-agents:researcher`，各帶一個焦點與一個 findings 檔路徑；主對話照舊彙整成 `research.md` |
 | `nl-execute` 步驟 1、5 | implementer 與 fix subagent 指定 `nl-agents:implementer` |
 | `nl-execute` 步驟 4 | task reviewer 指定 `nl-agents:reviewer` |
-| `nl-verify` Part 1 與 plan-aware 段落 | 主對話自己做過或調度過的工作，驗收派 `nl-agents:verifier`，只給驗收條件與成品位置 |
-| `~/.claude/playbooks/model-dispatch.md` §2、§7 | 對照表加四列（本機檔案，不在這個 repo） |
+| `nl-research-plan-execute` Phase 1 | 三個平行 research subagent 指定 `nl-agents:researcher`，各帶一個焦點與一個 findings 檔路徑；主對話照舊彙整成 `research.md` |
+| `~/.claude/playbooks/model-dispatch.md` §2 | 對照表加四列（本機檔案，不在這個 repo） |
+| `~/.claude/playbooks/model-dispatch.md` §7 | 驗收改派 `nl-agents:verifier`（本機檔案，不在這個 repo） |
 
-接線時要定的兩件事：
+兩個 skill 的修改走 `/nl-writing-skills` 的 TDD 流程，合成一個 PR。
 
-1. **兩份派工模板先保留全文。** 模板與 agent 定義會有重複，但 `nl-agents` 沒安裝時 skill 仍可退回 `general-purpose` 加模板。試跑確認角色可用後，再另一個 PR 把模板縮成只有變動部分。
-2. **verifier 的報告仍是 subagent 報告。** `nl-verify` 規定不能只憑 subagent 的成功回報下結論，所以主對話要檢查 verifier 的表裡每一列都有證據：指令加 exit code 加輸出，或讀檔核對的 `file:line`。缺證據的列當作未驗證。
+接線時的規則：
+
+1. **加退路。** 兩個 skill 都寫明：agent 清單裡沒有 `nl-agents:*` 時，退回通用 agent 加原模板。
+2. **兩份派工模板先保留全文。** 模板與 agent 定義會有重複，這是退路的代價。試跑確認角色可用後，再另一個 PR 把模板縮成只有變動部分。
+
+### `nl-verify` 不接 verifier
+
+- `nl-verify` 的 Iron Law 要求主對話在同一則訊息內自己跑過驗證指令才能宣稱完成。派 verifier 去跑，主對話仍不能只憑它的報告下結論，多一跳卻省不掉原本的工作。
+- `nl-verify` 的 red-green 檢查要還原修正再跑一次測試，verifier 被禁止改動成品，做不到。
+- 完整流程裡寫 code 的是 implementer，主對話不是實作者，「不自驗」已經成立。
+
+verifier 的用途是主對話自己動手改了東西的任務，那不經過任何 skill，所以觸發點是 `model-dispatch.md` §7，不是 `nl-verify`。主對話收到 verifier 的表後，要檢查每一列都有證據：指令加 exit code 加輸出，或讀檔核對的 `file:line`。缺證據的列當作未驗證。
 
 ## 已知限制
 
@@ -58,16 +71,19 @@
 - **verifier 無法自己做 red-green 檢查。** 它不能還原修正來看測試變紅，所以「這個 regression test 擋得住該 bug」只在有可重現的紅燈證據時才判 PASS，否則是 CANNOT VERIFY。
 - **plugin agent 會被忽略的欄位**：`permissionMode`、`hooks`、`mcpServers`、`initialPrompt`。
 - **不設 `memory`**：設了會自動補上 Read、Write、Edit，唯讀角色就破功。
-- **自動調配不保證每次都派。** 它依 description 與當下情境判斷；要確定性就點名或走 skill。
+- **自動調配不保證每次都派。** 它依 description 與當下情境判斷；要確定性就點名、走 skill 或寫進 `model-dispatch.md`。
 
 ## 試跑與指標
 
-同步 `nl-agents` 後開新 session，挑一個三個任務以上的功能走完整的 `nl-research-plan-execute`。接線 PR 還沒合併時，在每個派工點點名角色。
+分兩步：
+
+1. **試派。** 同步 `nl-agents` 後開新 session，點名四個角色各派一次，對照各自的定義檢查交付物與工具限制。
+2. **完整流程。** 接線後挑一個三個任務以上的功能走完整的 `nl-research-plan-execute`。
 
 記三個數字：
 
 1. auto-compact 次數。
-2. verifier 的 FAIL 數加 reviewer 的 Critical／Important finding 數。
+2. reviewer 的 Critical／Important finding 數，加上主對話直做任務時 verifier 的 FAIL 數。
 3. 你中途插手糾正的次數。
 
 舊流程沒有這三個數字的基準，第一輪只能對照體感，第二輪起才能互相比較。
@@ -76,7 +92,7 @@
 
 - 不做 planner、orchestrator、debugger 等其他角色；有第二次重複的需求再加。
 - 不動 `nl-code-review`（整個 branch 的最終 review）。
-- 不加 hook 來強制 verifier 唯讀。
+- 不加 hook：不用 hook 強制 verifier 唯讀，也不用 hook 觸發角色。試跑時觀察到角色被跳過再加。
 
 ## 查證狀態
 
