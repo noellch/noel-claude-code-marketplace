@@ -1,7 +1,7 @@
 {
   "name": "nl-agents",
-  "version": "0.2.0",
-  "description": "Single-purpose role agents for the nl-* development workflow: researcher, implementer, reviewer, verifier, plus architect, operator and critic for design discussions — each with one deliverable and a tool set limited to it",
+  "version": "0.3.0",
+  "description": "Single-purpose role agents for the nl-* development workflow: researcher, implementer, reviewer, verifier, code-reviewer, plus architect, operator and critic for design discussions — each with one deliverable and a tool set limited to it",
   "author": {
     "name": "noellch",
     "url": "https://github.com/noellch"
@@ -9,5 +9,5 @@
   "homepage": "https://github.com/noellch/noel-claude-code-marketplace",
   "repository": "https://github.com/noellch/noel-claude-code-marketplace",
   "license": "MIT",
-  "keywords": ["agents", "subagent", "researcher", "implementer", "reviewer", "verifier", "architect", "operator", "critic", "roles"]
+  "keywords": ["agents", "subagent", "researcher", "implementer", "reviewer", "verifier", "code-reviewer", "architect", "operator", "critic", "roles"]
 }

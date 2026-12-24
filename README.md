@@ -24,9 +24,10 @@ Single-purpose role agents for the nl-* development workflow. Agents only, no sk
 - `nl-agents:implementer` — one task brief → commits + a report file, test-first (cannot dispatch other agents)
 - `nl-agents:reviewer` — brief + report + diff → two verdicts, spec compliance and code quality (read-only)
 - `nl-agents:verifier` — acceptance criteria → PASS / FAIL / CANNOT VERIFY per criterion from commands it runs itself, overall PASS / FAIL / INCOMPLETE (no Edit, no Write)
+- `nl-agents:code-reviewer` — a whole PR or branch + the nl-code-review procedure → one review in that procedure's format (no Edit, no Write, cannot dispatch; posts nothing)
 - `nl-agents:architect`, `nl-agents:operator` — design decisions → one proposal file each (and one response file after the critique), one option per decision, from the structural and the production lens (read-only on code)
 - `nl-agents:critic` — the proposals → one critique file: failure scenario, hidden cost and unverified assumptions per option, any simpler option nobody proposed; names no winner
-- Dispatched automatically from each agent's description, or by name; the three discussion agents are named by `nl-research-plan-execute`'s DECIDE step. Design in `docs/specs/2026-12-24-role-agents-design.md`
+- Dispatched automatically from each agent's description, or by name; the three discussion agents are named by `nl-research-plan-execute`'s DECIDE step, and `code-reviewer` by `nl-code-review` (it needs the procedure path, so dispatch it through that skill). Design in `docs/specs/2026-12-24-role-agents-design.md`
 
 ### nl-asana-ticket
 
@@ -68,6 +69,7 @@ General-purpose code review — convention discovery first, every read at the PR
 ```
 
 - `/code-review {PR | branch} {--post?}` — PR mode via `gh`, Local mode via `git diff`; reads, greps and tests run at `head` in a throwaway worktree, never on whatever branch is checked out
+- In an orchestrating session the review itself is dispatched to `nl-agents:code-reviewer` when the nl-agents plugin is installed (without it, to the agent type you would pick anyway); resolving the target and posting stay in the main thread
 - Mandatory convention discovery before any code: CLAUDE.md at head (with `@file` imports), tech stack, what CI actually enforces, PR intent, existing review threads
 - Severity → Tier tables instead of gut feeling; BREAKING needs a cited broken call site, unknown external consumers go to Unverified Claims and Needs Discussion
 - PR-description claims are verified, absence needs two independent searches, tests are run at head and reported as run or not run
