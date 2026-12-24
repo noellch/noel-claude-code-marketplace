@@ -28,11 +28,12 @@ Analyze public resources as a **critical analyst**, not a summarizer. The user w
 2+ resources → Dispatch parallel subagents (one per resource), then synthesize
 ```
 
-**For 2+ resources, use `superpowers:dispatching-parallel-agents`:**
+**For 2+ resources, dispatch with the Agent tool:**
 
-1. Dispatch one subagent per resource with the full per-resource analysis template below
-2. Each subagent returns: Metadata Card + Summary + Critical Analysis + Pros/Cons + Key Insights + Recommendations
-3. Collect all outputs, then produce the **Multi-Resource Synthesis** section yourself
+1. Dispatch one subagent per resource, **all in the same response** — calls sent together run concurrently; one call per response runs them one after another
+2. Each prompt stands alone, because a subagent sees nothing of this session: the resource's URL, the full per-resource analysis template below, and what the user asked about it
+3. Each subagent returns: Metadata Card + Summary + Critical Analysis + Pros/Cons + Key Insights + Recommendations
+4. Collect all outputs, then produce the **Multi-Resource Synthesis** section yourself — a resource whose subagent failed or could not fetch it is named as not analyzed, never filled in from memory
 
 This cuts analysis time proportionally — 3 resources analyzed in parallel takes the same time as 1.
 

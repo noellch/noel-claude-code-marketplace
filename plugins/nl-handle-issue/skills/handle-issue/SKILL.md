@@ -12,7 +12,6 @@ Single entry point for issue resolution: **intake → classify → route → ens
 | Step | Owner |
 |------|-------|
 | root-cause investigation | `nl-debug` |
-| Asana support-ticket intake + diagnosis | `cl-support:triage` |
 | plan → tickets → execute → verify (large) | `nl-research-plan-execute` |
 | verification before any "done" claim | `nl-verify` |
 | commit / PR | `nl-create-pr` (FoD scope gate) |
@@ -21,8 +20,7 @@ Single entry point for issue resolution: **intake → classify → route → ens
 
 | Input | Action |
 |-------|--------|
-| Asana **support** ticket URL (Support project, or a customer-reported bug — when unsure, ask) | Run `cl-support:triage` first — it owns intake and diagnosis. Its root cause **replaces** the flow's Investigate step: resume at Phase 2, then go straight to the Investigation Report. |
-| Other Asana task URL | Fetch via Asana MCP: description, **all** comments (earlier investigation lives there), custom fields (Priority, Product, Feature, Org ID), timeline (created, symptoms started, last known good). Search the same project for tickets with the same Feature or symptom; say so when that search is not possible |
+| Asana task URL (support tickets included) | Fetch via Asana MCP: description, **all** comments (earlier investigation lives there), custom fields (Priority, Product, Feature, Org ID), timeline (created, symptoms started, last known good). Search the same project for tickets with the same Feature or symptom; say so when that search is not possible |
 | GitHub issue URL | `gh issue view` |
 | Sentry issue URL | Fetch via Sentry MCP — event, stack, frequency |
 | Slack thread link | Read the thread; keep the link as the issue's key (ticket numbers in the thread may be reused) |

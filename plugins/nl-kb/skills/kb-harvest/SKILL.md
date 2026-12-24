@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 ## Overview
 
-End-of-session triage: decide what, if anything, from this session deserves to persist — and refuse to force low-value saves. Front door only. Survivors are routed to their existing owners (the memory protocol in `~/.claude/CLAUDE.md`, `kb-collect`, `claude-md-management`); this skill does not re-implement their formats.
+End-of-session triage: decide what, if anything, from this session deserves to persist — and refuse to force low-value saves. Front door only. Survivors are routed to their existing owners (the memory protocol in `~/.claude/CLAUDE.md`, `kb-collect`, the repo's own docs and CLAUDE.md); this skill does not re-implement their formats.
 
 ## The frame
 

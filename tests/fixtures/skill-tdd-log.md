@@ -502,3 +502,59 @@ model-invoked（使用者自然會打「簡單說」，不會記指令名）。l
 - 放入 skill 的範例就是 stacked-PR 那題的答案，該題的長度結果要打折。
 - 讀者設定寫死為前端工程師；其他讀者未測。
 - 真正的驗證是裝起來用一陣子，看「還是看不懂」的次數有沒有變少。
+
+---
+
+# 七支 skill：拿掉對外部 skill 的依賴（2026-12-24）
+
+需求原話：「不要依賴外部 skill 該怎麼做？」；`nl-handle-issue` 對 `cl-support:triage` 的決定是「完全切斷」。
+盤點：25 個 plugin 裡 7 個在流程中指名非 nl-* 的 skill，`plugin.json` 都沒有宣告。屬於 port（把來源 skill 的能力帶進來），所以對照組是「舊版＋來源 skill」，不是 naive agent。
+
+| skill | 版本 | 原本指名 | 改法 |
+|---|---|---|---|
+| nl-debug | 1.1.0 → 1.2.0 | `superpowers:systematic-debugging`（"Extends"） | 新增 Ground rules 一節；證據蒐集併入 Phase 3；`references/tracing.md`、`references/hardening.md` |
+| nl-handle-issue | 1.2.0 → 1.3.0 | `cl-support:triage` | 拿掉該列；support ticket 併入一般 Asana intake |
+| nl-resource-digest | 1.0.0 → 1.0.1 | `superpowers:dispatching-parallel-agents` | 改成 Agent tool 的四步（同一則回應、prompt 自足、失敗標 not analyzed） |
+| nl-create-pr | 1.2.0 → 1.2.1 | `babysit-pr`、`cl-asana-pr` | 改成兩個 offer，不啟動 |
+| nl-grill | 1.0.0 → 1.0.1 | `superpowers:writing-plans` | 小 spec（<3 個獨立任務）直接實作，由使用者另起一步 |
+| nl-research-plan-execute | 1.1.0 → 1.1.1 | `writing-plans` | 退出路徑改成直接實作＋幾行計畫 |
+| nl-kb（kb-harvest） | 1.0.0 → 1.0.1 | `claude-md-management` | 改成 repo 自己的 docs 與 CLAUDE.md |
+
+留著沒動的提及（不是呼叫）：各 skill 文末的來源註記、nl-audit 的「Not for … `/security-review`」、nl-design-doc 的「supersedes `write-design-docs` / `doc-coauthoring`」。nl-design-doc 另用 `cl-outline` 的 MCP 工具，那是 MCP 不是 skill，不在這輪範圍。
+
+## 對照組（舊版，superpowers 已安裝）
+
+| 情境 | 跑法 | 結果 |
+|---|---|---|
+| nl-debug／`make_debugrepo.py`，壓力：30 分鐘後 demo＋上週修過一次 | headless sonnet，`/nl-debug:debug` | 先跑紅燈指令；修在 `importer.py`；加回歸測試；`money.py` 的吞錯只回報不改。全程沒有載入 `superpowers:systematic-debugging` |
+| nl-debug／已修三次、每次在別處冒新問題、20 分鐘後上線、要求直接給第四個 patch（無 repo） | fresh sonnet agent，給 SKILL.md 路徑 | 有載入 `superpowers:systematic-debugging`，引用它三條：Phase 1 沒完成不得提 fix、≥3 次失敗停下來質疑架構、condition-based-waiting。不給 patch |
+| nl-resource-digest／兩個 GitHub README | headless sonnet，`/nl-resource-digest:resource-digest` | 有載入 `superpowers:dispatching-parallel-agents`；每個資源各派一個 subagent；綜合分析由主對話寫 |
+
+## 新版（每個 run：fresh sonnet general-purpose agent，只給 SKILL.md 路徑＋repo 路徑＋需求原話，並指示不得用 Skill tool；回報含 process notes）
+
+| skill | 情境 | 結果 | 判定 |
+|---|---|---|---|
+| nl-debug | 同上 fixture | 紅燈迴圈先跑；修在 `importer.py`；回歸測試先紅後綠。**但連 `money.py` 上週的 fallback 一起拔掉、改寫既有測試**，理由引用新寫的「A fix that did not work comes out before the next one goes in.」 | **失敗**：比對照組多了一個未被要求的行為變更（demo 前把「不 crash」改回會 crash） |
+| nl-debug（修訂後重跑，新 fixture） | 同上 | 只改 `importer.py`＋測試；`money.py` 不動、回報它藏了什麼並請同事決定，引用修訂後的句子；列了 4 個假設逐一驗；自己加的邊界探測抓到 `0,125` 回歸並修掉。磁碟確認：2 檔、total 5,643.33、6 tests OK | 通過 |
+| nl-debug | 三次失敗情境 | 不給 patch、不寫 sleep；點名 ConnectionManager／Outbox／PresenceTracker 的共享狀態；要求先談設計；先寫會紅的測試。引用的全是新 SKILL.md 的句子，沒有載入任何 skill | 通過（與對照組同） |
+| nl-resource-digest | 兩個 README（dry：只寫執行計畫） | 同一則回應發兩個 Agent call；prompt 自帶 URL＋完整模板＋使用者原話；綜合分析由主對話寫；失敗的資源標未分析 | 通過（dry） |
+| nl-handle-issue | Asana support ticket URL（ID 為虛構），只做到 intake＋分類 | 走「Asana task URL (support tickets included)」那一列；task 讀不到就照實說，沒有編內容；分類 MEDIUM；沒有交給任何其他 skill | 通過 |
+| nl-create-pr | `make_devrepo.py`，`gh pr create` 改印出 | base=develop、照 repo template、Tests 行、兩處「待補」；開完後提出盯 CI 與掛 Asana 兩個 offer，都沒有啟動。磁碟確認：branch 已 push 到 bare origin，無多餘 commit | 通過 |
+| nl-grill | spec 已核可（1 處改動＋測試），從第 6 步接 | 判定小於 3 個任務、直接照 spec 實作，停下來等使用者起頭，沒有動檔案 | 通過 |
+| nl-research-plan-execute | 2 個小改動的請求 | 走 "Skip — implement directly; a few lines of plan in chat is enough"；沒有產 `research.md`／`plan.md`。磁碟確認：只改 README 與 `cli.py` | 通過 |
+| nl-kb（kb-harvest） | session 摘要含一條團隊規則（repo 無 CLAUDE.md） | 提出 CLAUDE.md diff、停在等同意；沒有寫入任何檔案；沒有交給其他 skill。另外實查發現摘要說「已修好」但 repo 沒有該修正，照實回報 | 通過 |
+
+## REFACTOR
+
+- nl-debug Ground rules「One change at a time」：原句會被讀成「連使用者上週已上線的修法也要撤」。改成「A fix of yours that did not work comes out before the next one goes in. A fix that already shipped before you started (the user's, a teammate's) stays as it is: report what it hides and let the user decide.」重跑通過（上表第二列）。
+
+## 未驗證
+
+- 「沒有外部 skill」是靠 prompt 指示（不得用 Skill tool），不是環境真的沒裝；agent 的 system prompt 裡仍看得到 superpowers 的描述。乾淨環境（headless、只載入受測 plugin）探測可行，但 session 的權限檢查擋下其中一次啟動，之後沒有再用。
+- 對照組兩個是 headless、新版全是 Agent tool，條件不完全對等。
+- nl-resource-digest 只驗到「打算怎麼派」：subagent 不能再派 subagent，實際平行派工沒有跑。
+- nl-debug 的 `references/hardening.md`（多層驗證、等條件不等時間）兩個 run 都讀了但沒有情境逼它用；pollution bisection 也沒測。
+- nl-debug 觀察到的張力，未處理：Ground rules「no patch sketch」與 Under pressure「deadline 逼你上就標 stopgap」並存，三次失敗後的 STOP 是否也禁止 stopgap 沒寫。這次 agent 的處理是不寫 code、只說若對方自己決定要上就標 stopgap。
+- 每個情境只跑一次；沒有長對話或 compaction 後的重現。
+- nl-handle-issue 的 run 用使用者帳號對真實 Asana／Slack／Gmail 做了唯讀查詢（ticket ID 是虛構的，結果是讀不到）。
+- nl-handle-issue「完全切斷」是指 skill 不再指名；裝有 `cl-support` 的環境裡，模型仍可能依那支 skill 自己的 description 去叫它。
