@@ -123,7 +123,7 @@ Structured feature development workflow combining codebase research, annotated p
 /plugin install nl-research-plan-execute@noel
 ```
 
-- Research phase: deep codebase exploration before planning
+- Research phase: deep codebase exploration before planning (three parallel `nl-agents:researcher` when the nl-agents plugin is installed)
 - Annotated plan with human review/approval cycle
 - Subagent-driven execution with code review between tasks
 
@@ -191,6 +191,7 @@ Execute an approved plan via subagents — the execute stage of nl-research-plan
 ```
 
 - Fresh implementer subagent per task; per-task review with two verdicts (spec compliance + code quality); broad final review
+- Dispatches `nl-agents:implementer` and `nl-agents:reviewer` when the nl-agents plugin is installed; without it, picks the agent type as before
 - File handoffs (brief / report / diff as files, never pasted context) + durable progress ledger that survives compaction
 - Explicit model selection per dispatch; implementer status protocol (DONE / DONE_WITH_CONCERNS / NEEDS_CONTEXT / BLOCKED); no pre-judging reviewer findings
 - Superpowers-free (pure git, no bundled scripts); hands the final review to nl-code-review and finishing to nl-verify

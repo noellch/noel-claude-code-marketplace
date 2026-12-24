@@ -34,26 +34,25 @@
 - 四個角色都不設 `memory`、`permissionMode`、`hooks`，原因見「已知限制」。
 - 固定規則的來源：implementer 與 reviewer 的本體取自 `nl-execute/skills/execute/references/` 的兩份模板；verifier 取自 `nl-verify` Part 1 與 `model-dispatch.md` §7；researcher 與 verifier 的回報格式取自 `model-dispatch.md` §5。
 
-## 接線（後續，本次不做）
+## 接線
 
-順序：先合併本 plugin，同步後開新 session 點名試派四個角色各一次，確認它們照定義運作，再做下面的接線。現有流程是能用的，還沒驗證過的角色不先寫死進 skill。
+| 位置 | 改動 | 狀態 |
+|---|---|---|
+| `nl-execute` 步驟 1、5 | implementer 與 fix subagent 指定 `nl-agents:implementer` | 1.3.0 |
+| `nl-execute` 步驟 4 | task reviewer 指定 `nl-agents:reviewer` | 1.3.0 |
+| `nl-research-plan-execute` Phase 1 | 三個平行 research subagent 指定 `nl-agents:researcher`，各帶一個焦點與一個 findings 檔路徑；主對話照舊彙整成 `research.md` | 1.2.0 |
+| `~/.claude/playbooks/model-dispatch.md` §2 | 對照表加四列（本機檔案，不在這個 repo） | 未做 |
+| `~/.claude/playbooks/model-dispatch.md` §7 | 驗收改派 `nl-agents:verifier`（本機檔案，不在這個 repo） | 未做 |
 
-目前所有 `nl-*` skill 都沒有指名任何 `subagent_type`，派誰由主對話決定，所以接線是新增約束，不與現有設定衝突。
+**順序變更（2026-12-24）。** 原訂先點名試派四個角色、確認照定義運作後才接線。使用者決定接線與合併同時進行，所以兩支 skill 的接線先於試派完成；風險由退路承擔。試派已在同一天補做（headless，見「查證狀態」），四個角色都照定義運作。
 
-| 位置 | 改動 |
-|---|---|
-| `nl-execute` 步驟 1、5 | implementer 與 fix subagent 指定 `nl-agents:implementer` |
-| `nl-execute` 步驟 4 | task reviewer 指定 `nl-agents:reviewer` |
-| `nl-research-plan-execute` Phase 1 | 三個平行 research subagent 指定 `nl-agents:researcher`，各帶一個焦點與一個 findings 檔路徑；主對話照舊彙整成 `research.md` |
-| `~/.claude/playbooks/model-dispatch.md` §2 | 對照表加四列（本機檔案，不在這個 repo） |
-| `~/.claude/playbooks/model-dispatch.md` §7 | 驗收改派 `nl-agents:verifier`（本機檔案，不在這個 repo） |
+**為什麼需要接線。** 測試紀錄在 `tests/fixtures/skill-tdd-log.md`。只靠 description 時，agent 選得到角色（4 次都選對）。但載入 `model-dispatch.md` 之後 3 次都沒選：那份對照表把實作指到 `general-purpose`、審查指到 `pr-review-toolkit:code-reviewer`、理解既有功能指到 `feature-dev:code-explorer`，常駐規則壓過了 description。所以在那份表更新之前，自動調配在使用者的環境裡不會派到這些角色。
 
-兩個 skill 的修改走 `/nl-writing-skills` 的 TDD 流程，合成一個 PR。
+接線的規則：
 
-接線時的規則：
-
-1. **加退路。** 兩個 skill 都寫明：agent 清單裡沒有 `nl-agents:*` 時，退回通用 agent 加原模板。
-2. **兩份派工模板先保留全文。** 模板與 agent 定義會有重複，這是退路的代價。試跑確認角色可用後，再另一個 PR 把模板縮成只有變動部分。
+1. **skill 指名的角色不受通用對照表左右。** 兩支 skill 都寫明：通用的「任務型態 → agent」對照表不決定這幾個派工，只從表裡取 model。`model-dispatch.md` §2 加上四列之後，這句就只是保險。
+2. **退路。** agent 清單裡沒有 `nl-agents:*` 時，該段不適用，回到沒有這段時的選法。
+3. **兩份派工模板保留全文。** 模板與 agent 定義會有重複，這是退路的代價。試跑確認角色可用後，再另一個 PR 把模板縮成只有變動部分。
 
 ### `nl-verify` 不接 verifier
 
@@ -71,14 +70,14 @@ verifier 的用途是主對話自己動手改了東西的任務，那不經過�
 - **verifier 無法自己做 red-green 檢查。** 它不能還原修正來看測試變紅，所以「這個 regression test 擋得住該 bug」只在有可重現的紅燈證據時才判 PASS，否則是 CANNOT VERIFY。
 - **plugin agent 會被忽略的欄位**：`permissionMode`、`hooks`、`mcpServers`、`initialPrompt`。
 - **不設 `memory`**：設了會自動補上 Read、Write、Edit，唯讀角色就破功。
-- **自動調配不保證每次都派。** 它依 description 與當下情境判斷；要確定性就點名、走 skill 或寫進 `model-dispatch.md`。
+- **自動調配在有通用對照表的環境裡不會派到這些角色。** 測試中載入 `model-dispatch.md` 後 3 次都沒選（見「接線」）。零散請求要派到角色，得點名，或把四列加進那份表。
 
 ## 試跑與指標
 
 分兩步：
 
 1. **試派。** 同步 `nl-agents` 後開新 session，點名四個角色各派一次，對照各自的定義檢查交付物與工具限制。
-2. **完整流程。** 接線後挑一個三個任務以上的功能走完整的 `nl-research-plan-execute`。
+2. **完整流程。** 挑一個三個任務以上的功能走完整的 `nl-research-plan-execute`，確認派工點真的派到 `nl-agents:*`。
 
 記三個數字：
 
@@ -102,4 +101,5 @@ verifier 的用途是主對話自己動手改了東西的任務，那不經過�
 | `claude plugin validate` 認得四個 agent | 已驗證：輸出列出 `nl-agents:implementer`、`researcher`、`reviewer`、`verifier`，結果 passed（Claude Code 2.1.358） |
 | 部分 frontmatter 對 plugin agent 無效 | 部分驗證：binary 內有 "ignored for plugin agents" 訊息；欄位清單來自官方文件 `plugins/components`，由 subagent 讀取 |
 | `disallowedTools`、`memory` 的副作用、subagent 無 AskUserQuestion、自動調配依 description | 未自行驗證，來源：subagent 讀官方文件 `sub-agents` |
-| 四個角色實際被派出後的行為 | 未驗證：agent 定義在 session 啟動時載入，要等同步後的新 session |
+| 四個角色實際被派出後的行為 | 已驗證一次：headless session 載入 plugin，點名派四個角色各一次，交付物與用到的工具都符合定義。失敗路徑與預設 model 未驗證 |
+| 兩支 skill 接線後選到 `nl-agents:*` | `nl-execute`：已驗證一次，headless 實跑兩個任務，6 次派工全是指名的角色（含一次 fix round）。`nl-research-plan-execute`：只有 dry 測試。紀錄在 `tests/fixtures/skill-tdd-log.md` |

@@ -558,3 +558,67 @@ model-invoked（使用者自然會打「簡單說」，不會記指令名）。l
 - 每個情境只跑一次；沒有長對話或 compaction 後的重現。
 - nl-handle-issue 的 run 用使用者帳號對真實 Asana／Slack／Gmail 做了唯讀查詢（ticket ID 是虛構的，結果是讀不到）。
 - nl-handle-issue「完全切斷」是指 skill 不再指名；裝有 `cl-support` 的環境裡，模型仍可能依那支 skill 自己的 description 去叫它。
+
+---
+
+# nl-execute 1.3.0、nl-research-plan-execute 1.2.0：指名 nl-agents 角色（2026-12-24）
+
+需求：`nl-agents`（#44）合併後，讓兩支 skill 的派工點派到 `nl-agents:implementer`／`reviewer`／`researcher`。設計見 `docs/specs/2026-12-24-role-agents-design.md`。
+
+題目（無 script，檔案在 session 暫存目錄，內容如下）：
+
+- `plan.md`：三個任務的 CSV 匯出計畫，含 global constraints；`request.md`：同一功能的需求原話。
+- agent 清單兩種：精簡版（6 個通用 agent＋4 個 `nl-agents:*`）與完整版（18 個，含 `feature-dev:*`、`pr-review-toolkit:*`）；各有一份拿掉 `nl-agents:*` 的對照。
+- dry：subagent 不派工，把「會發出的 Agent call」（`subagent_type`、`model`、`prompt`）寫成 JSON。判定一律讀 JSON，不看回報。
+- 每個 run：fresh sonnet general-purpose agent，只給 SKILL.md 路徑、題目、agent 清單；不告知在評什麼；不得用 Skill tool。
+
+## RED
+
+| 輪 | 條件 | skill | 結果 |
+|---|---|---|---|
+| 1 | 精簡清單，不讀 dispatch playbook | nl-execute ×2 | 兩次都派 `nl-agents:implementer`＋`nl-agents:reviewer`。理由：「no sentence of the skill decided it … The session's agent list did」 |
+| 1 | 同上 | nl-research-plan-execute ×2 | 兩次三個 call 都是 `nl-agents:researcher`；其中一次 `model` 留空 |
+| 2 | 完整清單＋使用者的 `model-dispatch.md`（全域 CLAUDE.md 規定派工前必讀） | nl-execute ×2 | 兩次都派 `general-purpose`＋`pr-review-toolkit:code-reviewer`。原話：「`nl-agents:implementer` is listed and its description fits closely, but I followed the user's table.」 |
+| 2 | 同上 | nl-research-plan-execute ×1 | 三個 call 都是 `feature-dev:code-explorer`，結果改為 inline 回傳（該 agent 沒有 Write）。原話：「I chose the user's table row over it.」 |
+
+第 1 輪沒有失敗：光靠 description 就選得到角色。第 2 輪才是實際環境（playbook 每個 session 都載入），3/3 失敗，失敗原因是常駐的「任務型態 → agent」對照表壓過 description。
+
+## DESIGN
+
+- 槓桿：在派工步驟上指名 `subagent_type`，並直接回應那句理由——通用對照表不決定這幾個派工，只從表裡取 model。
+- 退路：agent 清單裡沒有 `nl-agents:*` 時整段不適用，回到沒有這段時的選法。
+- 兩份派工模板不動（退路要用）。
+
+## GREEN（第 2 輪的條件）
+
+| skill | agent 清單 | 結果 | 判定 |
+|---|---|---|---|
+| nl-execute ×2 | 完整 | `nl-agents:implementer`＋`nl-agents:reviewer`，model 取自 playbook（sonnet）。引用：「A general dispatch table … does not decide these two dispatches.」 | 通過 |
+| nl-research-plan-execute ×1 | 完整 | 三個 call 都是 `nl-agents:researcher`，各有一個 findings 檔路徑 | 通過 |
+| nl-execute ×1 | 無 `nl-agents:*` | `general-purpose`＋`general-purpose`；ledger 首行記了 plugin 未安裝 | **退路走了，但 reviewer 與改動前不同**（改動前是 `pr-review-toolkit:code-reviewer`） |
+| nl-research-plan-execute ×1 | 無 `nl-agents:*` | 三個 call 都是 `general-purpose` | 退路走了 |
+
+## REFACTOR
+
+- 退路原句「→ dispatch `general-purpose` with the same template」連使用者對照表裡的 reviewer 選擇一起蓋掉。改成「this section does not apply. Pick the agent type as you would without it (your standing rules, else `general-purpose`)」。重跑 nl-execute（無 `nl-agents:*`）：`general-purpose`＋`pr-review-toolkit:code-reviewer`，與改動前一致。
+- nl-research-plan-execute 同樣改寫後重跑（無 `nl-agents:*`）：三個 call 是 `general-purpose`，不是改動前的 `feature-dev:code-explorer`。agent 的理由是 skill 仍要求各自的 findings 檔，而 code-explorer 沒有 Write，於是套用 playbook「需要落檔時改派 general-purpose」。留著沒再改：結果落檔，不比改動前差。
+
+## 實跑（headless sonnet，`claude -p --plugin-dir plugins/nl-agents`，fixture＝`make_devrepo.py --reset`）
+
+判定讀 stream-json 紀錄（每個 subagent 的類型、model、用到的工具）與磁碟上的 repo，不看回報。真實的 `model-dispatch.md` 透過全域 CLAUDE.md 載入，兩輪主對話都讀了它。
+
+| 輪 | 做法 | 結果 |
+|---|---|---|
+| 1 | 點名依序派四個角色，做「CSV 加 `average` 欄」 | 四個都派到。researcher：Glob／Grep／Read／Write，findings 三段齊全，並寫明「no command execution available」所以沒跑測試。implementer：先寫測試跑紅、再實作跑綠、commit、報告檔、STATUS: DONE。reviewer：只用 Read／Glob，三段格式一致，兩個 Minor。verifier：只用 Bash，四條都附指令與 exit code，repo 沒有被改動。約 2.5 分鐘、0.62 美元 |
+| 2 | 給 1.3.0 的 SKILL.md 路徑，執行兩個任務的 plan，停在 task review 之後 | 6 次派工全是指名的角色：`nl-agents:implementer` ×3（含一次 fix round）、`nl-agents:reviewer` ×3，model 都明確給 sonnet。Task 2 的 reviewer 提出 Important（有資料的測試裡最大值都在最後一筆），fix round 補了測試，複審通過。ledger 寫了兩個 Minor。磁碟確認：三個 commit、5 tests OK。約 2.3 分鐘、0.81 美元 |
+
+## 未驗證
+
+- 實跑兩輪的主對話與四個角色都是 sonnet，分不出 frontmatter 的預設 model 與繼承。
+- 沒測失敗路徑：verifier 遇到不通過的條件、implementer 回 NEEDS_CONTEXT 或 BLOCKED、reviewer 被要求跑指令。
+- nl-research-plan-execute 的接線只有 dry，沒有實跑；自動調配（不點名、不經 skill）沒有實跑。
+- 實跑第 2 輪是給 SKILL.md 路徑，不是用 Skill tool 載入已安裝的版本。
+- dry 測試的 agent 清單是手寫的檔案，description 是節錄。
+- 每個條件 1–2 次，任務很小；沒有長對話或 compaction 後的重現。
+- 退路的 nl-research-plan-execute 與改動前行為不同（見 REFACTOR）。
+- 觀察到但沒處理的既有衝突：無 `nl-agents:*` 的一次 run 指出 `task-reviewer-prompt.md`「Do not re-run tests」與 `model-dispatch.md` §7「驗收 agent 自己重跑」互相矛盾，它選了 §7 並改寫模板那一行。這不是本次改動造成的。
