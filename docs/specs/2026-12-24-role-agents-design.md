@@ -1,6 +1,6 @@
 # 角色 agent 設計（nl-agents）
 
-日期：2026-12-24　狀態：四個角色與接線已實作（#44、#45 已合併）；0.2.0 的設計討論角色見「設計討論角色」一節（#48 已合併）；0.3.0 的 code-reviewer 見「整個改動的審查角色」一節（#49 已合併）；0.4.0 的 plan-reviewer 與 cold-reader 見「計畫審查與冷讀角色」一節（#50 已合併），plan-reviewer 已接進 `nl-research-plan-execute` 1.5.0，cold-reader 接線未做
+日期：2026-12-24　狀態：四個角色與接線已實作（#44、#45 已合併）；0.2.0 的設計討論角色見「設計討論角色」一節（#48 已合併）；0.3.0 的 code-reviewer 見「整個改動的審查角色」一節（#49 已合併）；0.4.0 的 plan-reviewer 與 cold-reader 見「計畫審查與冷讀角色」一節（#50 已合併），plan-reviewer 已接進 `nl-research-plan-execute` 1.5.0（#51 已合併），cold-reader 已接進 `nl-design-doc` 2.1.0
 
 ## 目的
 
@@ -111,9 +111,9 @@
 **接線。**
 
 - `nl-research-plan-execute`（1.5.0，已接）：寫 plan → plan-reviewer → 主對話先確認每條 Must fix 的證據再改 → 有改才再審一次 → 交給人批註。最多兩次，第二次剩下的 Must fix 不改，連同 plan 交給人。For the human 原樣轉交，主對話不代答。人批註過後不自動重審；某一輪批註增刪了任務，那一輪改完再審一次，Must fix 同樣只列給人。`nl-execute` 開工前的矛盾掃描保留，它看的是批註完的版本。Must fix 的修法若會改到人已經選定的方案，不改，交給人。
-- `nl-design-doc` 第 6 步（還沒接）：現在的「fresh-context subagent」改成指名 cold-reader。該步驟現在以「改動處沒有要猜的」為完成條件，cold-reader 幾乎不會回報沒有，接線時要改成「沒有會讓人講錯的猜測」。
+- `nl-design-doc` 第 6 步（2.1.0，已接）：指名 cold-reader，只給文件與圖的路徑、讀者是誰、是不是改版，不提示改了什麼或該找什麼。矛盾與圖沒呈現的主張一定修；會讓人講錯的猜測，輸入裡有事實才補，沒有就列進回報，不把推論寫進文件。改版時只修這次改到或漏改的，原本就有的問題列進回報。讀過之後修了東西，用 `SendMessage` 請同一位重讀那幾段，最多兩次。完成條件從「沒有要猜的」改成「沒有矛盾、圖都對得上、沒有會讓人講錯的猜測」，因為 cold-reader 幾乎不會回報沒有要猜的。
 - 兩邊都沿用下面「接線的規則」。清單裡沒有 plan-reviewer 時，把五項檢查放進派工 prompt。
-- 派 plan-reviewer 時，通用對照表有「審 plan」那一列才帶 `model`，沒有就不帶。只寫「從表裡取 model」時，表裡沒有對應的列，主對話會自己填 sonnet，蓋掉定義裡的 opus（5 次派工有 4 次）。`model-dispatch.md` §2 補上那一列時要寫 opus。
+- 派這兩個角色時，通用對照表有對應的那一列（審 plan、冷讀）才帶 `model`，沒有就不帶。只寫「從表裡取 model」時，表裡沒有對應的列，主對話會自己填 sonnet，蓋掉 plan-reviewer 定義裡的 opus（5 次派工有 4 次）。`model-dispatch.md` §2 補上這兩列時，審 plan 寫 opus，冷讀寫 sonnet。
 
 **與現有角色的分界。** critic 攻擊「選哪個方案」，在寫 plan 之前；plan-reviewer 看選定之後做不做得成。reviewer 審一個任務的 diff；plan-reviewer 審的時候還沒有 code。verifier 對給定的清單逐條判定；plan-reviewer 要自己找清單上沒有的缺口，cold-reader 不判對錯。
 
@@ -139,7 +139,7 @@
 | `nl-research-plan-execute` DECIDE（research 核可後、Phase 2 前） | 提案指定 `nl-agents:architect` 與 `nl-agents:operator`，攻擊指定 `nl-agents:critic`，回應輪再派兩位提案者一次 | 1.4.0 |
 | `nl-code-review` 的 Execution note | 審查的 subagent 指定 `nl-agents:code-reviewer`；Step 0 與貼留言留在主對話 | 1.7.0 |
 | `nl-research-plan-execute` 寫完 plan、交給人批註之前 | 指定 `nl-agents:plan-reviewer` | 1.5.0 |
-| `nl-design-doc` 第 6 步的冷讀 | 指定 `nl-agents:cold-reader` | 未做（預定 2.1.0） |
+| `nl-design-doc` 第 6 步的冷讀 | 指定 `nl-agents:cold-reader` | 2.1.0 |
 | `~/.claude/playbooks/model-dispatch.md` §2 | 對照表加四列（本機檔案，不在這個 repo） | 未做 |
 | `~/.claude/playbooks/model-dispatch.md` §7 | 驗收改派 `nl-agents:verifier`（本機檔案，不在這個 repo） | 未做 |
 
@@ -200,7 +200,7 @@ verifier 的用途是主對話自己動手改了東西的任務，那不經過�
 | `claude plugin validate` 認得四個 agent | 已驗證：輸出列出 `nl-agents:implementer`、`researcher`、`reviewer`、`verifier`，結果 passed（Claude Code 2.1.358） |
 | 部分 frontmatter 對 plugin agent 無效 | 部分驗證：binary 內有 "ignored for plugin agents" 訊息；欄位清單來自官方文件 `plugins/components`，由 subagent 讀取 |
 | `nl-agents:code-reviewer` 被 `nl-code-review` 指名、照定義運作 | 已驗證（實跑，紀錄在 `tests/fixtures/skill-tdd-log.md`「code-reviewer 角色」一節）；re-review、fork PR、`--post` 沒有實跑 |
-| plan-reviewer、cold-reader 照定義運作 | 已驗證（headless 實跑，點名派工）；只靠 description 自動選到、在 `co/` 底下（context 帶有專案記憶）的行為沒有測 |
+| plan-reviewer、cold-reader 照定義運作 | 已驗證（headless 實跑，點名派工）；cold-reader 只靠 description 也選得到（`nl-design-doc` 2.0.0 的 8 次基準），plan-reviewer 在 `nl-research-plan-execute` 1.4.0 的 2 次基準沒有被派；在 `co/` 底下（context 帶有專案記憶）的行為沒有測 |
 | `disallowedTools`、`memory` 的副作用、subagent 無 AskUserQuestion、自動調配依 description | 未自行驗證，來源：subagent 讀官方文件 `sub-agents` |
 | 四個角色實際被派出後的行為 | 已驗證一次：headless session 載入 plugin，點名派四個角色各一次，交付物與用到的工具都符合定義。失敗路徑與預設 model 未驗證 |
-| 兩支 skill 接線後選到 `nl-agents:*` | `nl-execute`：已驗證一次，headless 實跑兩個任務，6 次派工全是指名的角色（含一次 fix round）。`nl-research-plan-execute`：Phase 1 與 DECIDE 只有 dry 測試；Plan Review 已實跑，有裝角色、該審的 13 次都派 `nl-agents:plan-reviewer`。紀錄在 `tests/fixtures/skill-tdd-log.md` |
+| 兩支 skill 接線後選到 `nl-agents:*` | `nl-execute`：已驗證一次，headless 實跑兩個任務，6 次派工全是指名的角色（含一次 fix round）。`nl-research-plan-execute`：Phase 1 與 DECIDE 只有 dry 測試；Plan Review 已實跑，有裝角色、該審的 13 次都派 `nl-agents:plan-reviewer`。`nl-design-doc` 的冷讀：有裝角色、走到冷讀的 13 次都派 `nl-agents:cold-reader`；但接線前 8 次基準也都選到它，接線改變的是給它什麼與何時重讀。紀錄在 `tests/fixtures/skill-tdd-log.md` |

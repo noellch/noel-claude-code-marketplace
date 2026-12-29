@@ -1,6 +1,6 @@
 {
   "name": "nl-design-doc",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Write review-ready design docs in the team's house style — diagrams first (hand-laid-out SVG/PNG, one claim each), decisions not instructions, one trade-off section per decision, a revision path, and a self-contained walkthrough page for the review meeting",
   "author": {
     "name": "noellch",

@@ -29,7 +29,7 @@ Single-purpose role agents for the nl-* development workflow. Agents only, no sk
 - `nl-agents:critic` — the proposals → one critique file: failure scenario, hidden cost and unverified assumptions per option, any simpler option nobody proposed; names no winner
 - `nl-agents:plan-reviewer` — plan + research (+ `decisions.md`) + code → READY / REVISE: what fails if the plan is followed as written, and which decisions belong to you (read-only)
 - `nl-agents:cold-reader` — one document and its figures, no background → a retelling, where it had to guess, contradictions, figures that do not show their claim (Read only)
-- Dispatched automatically from each agent's description, or by name; the three discussion agents are named by `nl-research-plan-execute`'s DECIDE step, and `code-reviewer` by `nl-code-review` (it needs the procedure path, so dispatch it through that skill). `plan-reviewer` is named by `nl-research-plan-execute`'s Plan Review step. No skill names `cold-reader` yet. Design in `docs/specs/2026-12-24-role-agents-design.md`
+- Dispatched automatically from each agent's description, or by name; the three discussion agents are named by `nl-research-plan-execute`'s DECIDE step, and `code-reviewer` by `nl-code-review` (it needs the procedure path, so dispatch it through that skill). `plan-reviewer` is named by `nl-research-plan-execute`'s Plan Review step. `cold-reader` is named by `nl-design-doc`'s check step. Design in `docs/specs/2026-12-24-role-agents-design.md`
 
 ### nl-asana-ticket
 
@@ -90,7 +90,7 @@ Review-ready design docs in the team's house style, built for a one-hour review 
 - Diagrams are storyboarded before any prose and drawn with the bundled kit (hand-laid-out SVG → PNG, no mermaid); every PNG is opened and checked
 - "Decide what to decide": author-decidable choices become **選擇：** sections; a choice that overrides the spec is raised, not written in; 未決問題 ≤ 5 rows
 - Skeleton adds 整體代價 and 上線與驗證; every 取捨 states what doing nothing costs and the in-product precedent
-- `check.py` for the mechanical rules, then a cold read by a fresh-context subagent — the author does not grade the doc
+- `check.py` for the mechanical rules, then a cold read by `nl-agents:cold-reader` (a fresh-context subagent when nl-agents is not installed), who re-reads whatever was fixed afterwards — the author does not grade the doc
 - Revision path: diff against the live Outline text, keep the owner's hand edits, update every place that states the changed decision
 - Publishes only on the user's go: Outline (PNG attachments) and/or a self-contained walkthrough artifact built from the same markdown and SVGs
 

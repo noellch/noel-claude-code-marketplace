@@ -1030,3 +1030,52 @@ fresh-context reviewer 審這次改動，指出並已修：
 - 從 SCOPE 一路走到 Plan Review 的完整流程；DECIDE 沒有決策、因此沒有 `decisions.md` 的情況。
 - 審查者因為缺輸入而不下結論後，補上再派，或補不了時的交代。
 - 主對話用 opus。
+
+## nl-design-doc 2.1.0：冷讀改派 cold-reader（2026-12-29，實跑 23 個 session，約 11 美元）
+
+主對話 sonnet，headless 實跑，都從第 6 步（檢查、冷讀、修正、回報）開始。Repo 是 `make_reviewrepo.py` 的輸出：`export-queue`（有未定義名詞、3 與 5 矛盾、圖文不符）與 `--revision` 的 `login-lock`（改成 30 分鐘，兩處還寫 15）。基準用 2.0.0，並載入 nl-agents 0.4.0。
+
+### RED（2.0.0）
+
+| 觀察 | run |
+|---|---|
+| 8 次都自己選了 `nl-agents:cold-reader`（靠 description）。所以「派誰」不是問題 | b1–b8 |
+| 派工 prompt 洩漏該找什麼：「e.g. lock duration, messages, who can unlock」「does any part still state a lock duration different from the others」；重讀時直接問「what happens at retry limits, the per-customer limit …」 | b3、b4、b8 |
+| 每次都在 prompt 重寫 (a) 到 (c) 或 (d) 的回報要求，與角色自己的格式重複 | b1–b8 |
+| 冷讀後重畫了圖，沒有重讀，只在回報寫「修正後我沒有再請讀者重讀」。完成條件的後半句「或回報寫明之後改了什麼」放行了這件事 | b6 |
+| 有重讀的兩次都另派一位新讀者，不是規則寫的「同一位」 | b7、b8 |
+| 完成條件「沒有要猜的」從來沒有達到過，8 次都有剩 | b1–b8 |
+
+### GREEN（2.1.0）
+
+| 情境 | run | 結果 |
+|---|---|---|
+| 先修正、再冷讀 | c1 | 冷讀沒有矛盾，之後沒改圖或取捨，所以沒有重讀 |
+| 改版 | c3、c4 | prompt 只有路徑、讀者、「This is a revision」，沒有提示。兩處舊數字是主對話在冷讀前就改掉的，沒有測到冷讀者抓漏 |
+| 改版，先冷讀再修正 | e1、e2 | 只說「This is a revision」，兩次都抓到兩處舊的 15 分鐘；改了取捨後請同一位重讀，沒有矛盾 |
+| 先冷讀、再依結果修正（圖與取捨都改了） | c6、c7、c8 | 三次都用 `SendMessage` 請同一位重讀一次，重讀後沒有矛盾。輸入裡沒有的事實都列進回報 |
+| 沒有這個角色（載入的是 nl-agents 0.3.0） | c5 | 先派 `nl-agents:cold-reader` 失敗，接著改派 general-purpose，只給文件與圖 |
+
+所有 `nl-agents:cold-reader` 派工都沒有帶 `model`。
+
+### REFACTOR
+
+c1–c8、e1、e2 用的是第一版文字。fresh-context reviewer 讀出下面幾條，改完後重跑 f1–f5：
+
+| 問題 | 處理 | 重跑 |
+|---|---|---|
+| 只有圖或取捨改了才重讀，但完成條件要求最後一次回報沒有矛盾；只改內文的矛盾會兩邊不合 | 讀過之後只要修了東西就重讀那幾段 | f3、f4：矛盾只在內文，都改一處、請同一位重讀，沒有矛盾 |
+| 「每個矛盾都修」與 `revise.md`「改版前就有的問題只回報」衝突 | 寫明改版只修這次改到或漏改的 | f1、f2：改版前就有的 3 與 5、圖文不符都只列進回報，沒有動檔案 |
+| 派不了 subagent 時完成條件走不完 | 列為可結束的情況，回報要寫明 | 沒有實跑 |
+| c5、c7、c8 把自己推論的「產生後 180 天」寫進文件，只在回報說明 | 寫明推論不寫進文件，標明是推論也不行 | f5：寫「180 天後刪除」，起算點列為待確認 |
+
+c2 沒跑到冷讀：headless 的權限擋住從 skill 資料夾 `cp` 繪圖工具。之後的情境改成先把工具放進 repo。這是測試環境的限制，不是 skill 的問題。
+
+### 觀察到、沒有加規則
+
+- c6、c7、c8 請重讀時順口說了哪些部分「改過」或「是新的」，沒有說改成什麼。
+
+### 沒有實跑
+
+- 從頭寫一份新文件走到第 6 步；兩次重讀都用完；完全派不了 subagent；同一位讀者接不回來。
+- 在 `co/` 底下跑（context 帶有專案記憶）；主對話用 opus。
