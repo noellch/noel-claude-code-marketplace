@@ -20,7 +20,7 @@ A revision changes one decision or fact and must leave every place that states i
 6. **Leave what you did not come to change — but say what will embarrass the presenter.** Violations of the skeleton that predate this revision (six open questions, a path in 設計, a 取捨 without 先例) are listed in the report with a one-line fix each; fix them only if the user asks. A pre-existing **diagram that contradicts the doc** goes first in the report: it will be on screen.
 7. **Name what else now disagrees.** plan.md, tickets or a handoff that still state the old decision: list them in the report. The design doc changes first; the others follow on the user's word.
 
-Then return to SKILL.md step 6 with `check.py <doc> --baseline <the copy from step 1>`: what already failed before you started prints as `old` and goes in the report; `PASSED` means the revision added no failure. Give the cold reader one more question: "what did this revision change, and does any part of the doc still describe the old behaviour?"
+Then return to SKILL.md step 6 with `check.py <doc> --baseline <the copy from step 1>`: what already failed before you started prints as `old` and goes in the report; `PASSED` means the revision added no failure. Tell the cold reader "this is a revision" and nothing about what changed: whether it can tell, and whether it finds the old behaviour anywhere, is the test.
 
 ## Report additions for a revision
 
