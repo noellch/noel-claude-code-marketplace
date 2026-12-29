@@ -1,6 +1,6 @@
 # 角色 agent 設計（nl-agents）
 
-日期：2026-12-24　狀態：四個角色與接線已實作（#44、#45 已合併）；0.2.0 的設計討論角色見「設計討論角色」一節（#48 已合併）；0.3.0 的 code-reviewer 見「整個改動的審查角色」一節（#49 已合併）；0.4.0 的 plan-reviewer 與 cold-reader 見「計畫審查與冷讀角色」一節（#50 已合併），plan-reviewer 已接進 `nl-research-plan-execute` 1.5.0（#51 已合併），cold-reader 已接進 `nl-design-doc` 2.1.0
+日期：2026-12-24　狀態：四個角色與接線已實作（#44、#45 已合併）；0.2.0 的設計討論角色見「設計討論角色」一節（#48 已合併）；0.3.0 的 code-reviewer 見「整個改動的審查角色」一節（#49 已合併）；0.4.0 的 plan-reviewer 與 cold-reader 見「計畫審查與冷讀角色」一節（#50 已合併），plan-reviewer 已接進 `nl-research-plan-execute` 1.5.0（#51 已合併），cold-reader 已接進 `nl-design-doc` 2.1.0（#52 已合併）；0.5.0 的 refuter 見「調查報告的反駁角色」一節，已接進 `nl-handle-issue` 1.4.0
 
 ## 目的
 
@@ -16,6 +16,7 @@
 | 範圍（0.2.0） | 再加三個設計討論角色：architect、operator、critic | 見「設計討論角色」 |
 | 範圍（0.3.0） | 再加 code-reviewer：`nl-code-review` 裡「審查本身」那一半 | 見「整個改動的審查角色」 |
 | 範圍（0.4.0） | 再加 plan-reviewer 與 cold-reader | 見「計畫審查與冷讀角色」 |
+| 範圍（0.5.0） | 再加 refuter | 見「調查報告的反駁角色」 |
 | 不做成 agent | grill、plan 與 plan 的核可循環 | subagent 拿不到 AskUserQuestion，這些步驟要跟人來回 |
 | 位置 | 新 plugin `plugins/nl-agents/agents/` | 與 `nl-*` skill 同來源，本機與雲端都會同步，不進團隊 repo |
 | 觸發 | 依 `description` 自動調配，或直接點名 | 零散請求不必經過 skill |
@@ -129,6 +130,22 @@
 - cold-reader 的「只讀指定文件」是文字規則，它有 Read 就能開別的檔。
 - cold-reader 不會回報「沒有要猜的」。寫得清楚的文件它仍列出約 6 到 9 條，試了五版措辭都沒有降下來；補齊文件缺口時，對應的條目會消失，換成更小的。清單依影響大小排序，從上往下讀，不要用條數判斷文件好壞。
 
+## 調查報告的反駁角色（0.5.0 追加）
+
+需求：調查報告的根因由寫的人自己驗，而且常常是別人（客服、AI 評估）先給了原因，主對話只是跟著查。使用者要這個角色固定 model 與工具。
+
+| 角色 | 問什麼 | 輸入 | 交付（最終訊息） | `tools` | `model` |
+|---|---|---|---|---|---|
+| refuter | 這份報告的原因解釋不了什麼？ | 報告全文、證據在哪（repo 與版本、資料、log） | HOLDS／PARTLY／REFUTED／INCOMPLETE、逐項主張、沒解釋或沒涵蓋的、沒查到的 | `Read, Grep, Glob, Bash` | sonnet |
+
+**補到什麼，沒補到什麼。** 主對話自己就會質疑別人給的錯原因（基準 3 次都查出來），接上之後根因的正確率沒有變好的空間。多出來的是補發前的提醒（逾時的那批可能其實已送達、補發會再被同一道過濾擋掉），但不穩定：接上後 16 次有 7 次，基準 3 次有 1 次。每次多花約 0.15 美元。固定下來的是 model、工具與回報格式。實際的單要是一直沒有靠它改變決定，就拿掉接線。紀錄在 `tests/fixtures/skill-tdd-log.md`。
+
+**接線。** `nl-handle-issue`（1.4.0）在報告給使用者看之前派它，三種情況任一成立才派：別人已經給了原因；報告有任一原因信心不是 High；修法難回復（改正式資料、重發訊息、碰錢）。只跑一輪，它的異議由主對話重查後才改報告。
+
+**與現有角色的分界。** verifier 對給定的清單判定做完的工作；refuter 自己找報告沒講到的。critic 攻擊「選哪個方案」。`nl-debug` 是主對話用的除錯方法，需要對話脈絡與來回，所以留在 skill；反駁要的是沒看過前面推理的人，所以是 agent。
+
+**限制。** 有 Bash，「不改任何東西」是文字規則，和 verifier 一樣。
+
 ## 接線
 
 | 位置 | 改動 | 狀態 |
@@ -140,6 +157,7 @@
 | `nl-code-review` 的 Execution note | 審查的 subagent 指定 `nl-agents:code-reviewer`；Step 0 與貼留言留在主對話 | 1.7.0 |
 | `nl-research-plan-execute` 寫完 plan、交給人批註之前 | 指定 `nl-agents:plan-reviewer` | 1.5.0 |
 | `nl-design-doc` 第 6 步的冷讀 | 指定 `nl-agents:cold-reader` | 2.1.0 |
+| `nl-handle-issue` 報告給使用者看之前 | 三種情況指定 `nl-agents:refuter` | 1.4.0 |
 | `~/.claude/playbooks/model-dispatch.md` §2 | 對照表加四列（本機檔案，不在這個 repo） | 未做 |
 | `~/.claude/playbooks/model-dispatch.md` §7 | 驗收改派 `nl-agents:verifier`（本機檔案，不在這個 repo） | 未做 |
 
