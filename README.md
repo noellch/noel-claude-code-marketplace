@@ -29,6 +29,7 @@ Single-purpose role agents for the nl-* development workflow. Agents only, no sk
 - `nl-agents:critic` — the proposals → one critique file: failure scenario, hidden cost and unverified assumptions per option, any simpler option nobody proposed; names no winner
 - `nl-agents:plan-reviewer` — plan + research (+ `decisions.md`) + code → READY / REVISE: what fails if the plan is followed as written, and which decisions belong to you (read-only)
 - `nl-agents:cold-reader` — one document and its figures, no background → a retelling, where it had to guess, contradictions, figures that do not show their claim (Read only)
+- `nl-agents:refuter` — one investigation report + where the evidence is → HOLDS / PARTLY / REFUTED / INCOMPLETE: what the stated cause cannot explain and what the fix leaves uncovered (no Edit, no Write; proposes no fix)
 - Dispatched automatically from each agent's description, or by name; the three discussion agents are named by `nl-research-plan-execute`'s DECIDE step, and `code-reviewer` by `nl-code-review` (it needs the procedure path, so dispatch it through that skill). `plan-reviewer` is named by `nl-research-plan-execute`'s Plan Review step. `cold-reader` is named by `nl-design-doc`'s check step. Design in `docs/specs/2026-12-24-role-agents-design.md`
 
 ### nl-asana-ticket
@@ -102,10 +103,13 @@ Single entry point for issue resolution — classifies scope (small/medium/large
 /plugin install nl-handle-issue@noel
 ```
 
-- Classifies scope from intake signals: Quick Fix / Investigate & Fix / Plan & Build
-- Mandatory Investigation Report — root cause, tested hypothesis, measured vs inferred evidence, confidence, impact, action items with owners, decisions needed (absorbs the former `nl-asana-ticket:analyze-issue`)
+- Classifies scope from intake signals: Quick Fix / Investigate & Fix / Plan & Build, plus No code change once the cause turns out to be elsewhere
+- Mandatory Investigation Report in two parts: a plain-words part you can decide from (what happened, how sure, the fix with its cost and alternatives, your call), then the evidence (absorbs the former `nl-asana-ticket:analyze-issue`)
+- Closes its own gaps before reporting: whatever can be checked read-only is checked, and what is left says why and who can settle it
 - Pure router: delegates to `nl-debug`, `nl-research-plan-execute`, `nl-verify`, `nl-create-pr`
+- Second opinion before you see the report: `nl-agents:refuter` tries to refute it when someone else already named the cause, when confidence is not High, or when the fix is hard to undo (a general-purpose agent when nl-agents is not installed)
 - Re-scopes in both directions once the investigation lands
+- Drafts a short reply to the ticket or thread, posted only when you approve the text
 - Never auto-commits — waits for user instruction
 
 ### nl-pr-comment-resolve
