@@ -29,7 +29,7 @@ Single-purpose role agents for the nl-* development workflow. Agents only, no sk
 - `nl-agents:critic` — the proposals → one critique file: failure scenario, hidden cost and unverified assumptions per option, any simpler option nobody proposed; names no winner
 - `nl-agents:plan-reviewer` — plan + research (+ `decisions.md`) + code → READY / REVISE: what fails if the plan is followed as written, and which decisions belong to you (read-only)
 - `nl-agents:cold-reader` — one document and its figures, no background → a retelling, where it had to guess, contradictions, figures that do not show their claim (Read only)
-- Dispatched automatically from each agent's description, or by name; the three discussion agents are named by `nl-research-plan-execute`'s DECIDE step, and `code-reviewer` by `nl-code-review` (it needs the procedure path, so dispatch it through that skill). No skill names `plan-reviewer` or `cold-reader` yet. Design in `docs/specs/2026-12-24-role-agents-design.md`
+- Dispatched automatically from each agent's description, or by name; the three discussion agents are named by `nl-research-plan-execute`'s DECIDE step, and `code-reviewer` by `nl-code-review` (it needs the procedure path, so dispatch it through that skill). `plan-reviewer` is named by `nl-research-plan-execute`'s Plan Review step. No skill names `cold-reader` yet. Design in `docs/specs/2026-12-24-role-agents-design.md`
 
 ### nl-asana-ticket
 
@@ -132,6 +132,7 @@ Structured feature development workflow combining codebase research, annotated p
 - Research phase: deep codebase exploration before planning (three parallel `nl-agents:researcher` when the nl-agents plugin is installed)
 - Design discussion before the plan: decisions that are costly to reverse go to `nl-agents:architect` / `operator` / `critic` (propose, attack, respond once); you pick from a comparison table
 - Scope check before research: goal, for whom, out of scope — asks when "for whom" would be a guess, routes a rough idea to `nl-grill`
+- Plan review before you see the plan: `nl-agents:plan-reviewer` checks it against the research and the code, Must fix items are confirmed and fixed (two reviews at most), and what only you can decide is handed over unanswered
 - Annotated plan with human review/approval cycle
 - Retro: fix rounds, BLOCKED, plan edits, final-review findings, verify failures and user corrections are logged to `retro.md` as they happen; after verification each is traced to the step that could have caught it, with counts
 - Subagent-driven execution with code review between tasks
