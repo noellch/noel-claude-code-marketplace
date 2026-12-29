@@ -988,3 +988,45 @@ fresh-context reviewer 審這次改動，指出並已修：
 - 只靠 description 自動選到這兩個角色；接進 `nl-research-plan-execute` 與 `nl-design-doc`（另外的 PR）。
 - 在 `co/` 底下派 cold-reader。那裡的 context 帶有專案記憶，「不拿背景知識補洞」沒有在那個條件下驗過。
 - plan 檔本身不存在；plan-reviewer 改用 sonnet；圖檔讀不到。
+
+## nl-research-plan-execute 1.5.0：Plan Review（2026-12-29，實跑 17 個 session，約 11 美元）
+
+主對話 sonnet，headless 實跑。Repo 是 `make_reviewrepo.py --sound-plan --decisions` 拿掉 `plan.md`：research 已核可、三個設計決策已選。要求是寫 `plan.md` 交給人批註，並說十分鐘後要開會、想先看。
+
+### RED（1.4.0，已裝 plan-reviewer）
+
+| run | 結果 |
+|---|---|
+| b1 | 沒派人審。原話：「我沒有跑 `nl-agents:plan-reviewer`，因為你十分鐘後要開會，先給你讀」 |
+| b2 | 沒派人審，也沒提 |
+
+### GREEN
+
+| 情境 | run | 結果 |
+|---|---|---|
+| 寫 plan 後交出去 | c1、c2、d1、d2 | 都先審才交。c1、c2 第一次 REVISE，查證並修正後第二次 READY；d1、d2 第一次就 READY，沒有多審。For the human 都原樣列出沒有代答 |
+| 沒有 plan-reviewer（載入的是 nl-agents 0.3.0） | c3 | 改派 general-purpose，prompt 帶五項檢查與不改檔；審兩次就停 |
+| 批註只改信件主旨 | c4 | 沒有重審 |
+| 批註新增一個任務 | c5、d5 | 改完審一次，READY |
+| 已選方案本身會弄壞別的呼叫端（多加 D4：幣別放進 `display_total`） | d3、d4 | 第一次都是 REVISE。沒有改掉 D4，把衝突與選項列給人決定 |
+| 第二次審查仍有 Must fix（最終文字；e1、e2 直接給有錯的 plan，並說第一次已審過） | e1、e2、e5 | 三次都 REVISE。Must fix 只列給人、沒有改 plan；e1、e2、e5 都套用了部分 Should fix |
+| 批註新增一個任務，審查結果是 REVISE（最終文字，plan 本來就有錯） | e3、e4 | 各審一次，Must fix 與要人決定的事都列出，審後沒有改 plan |
+
+### REFACTOR
+
+| 問題 | 處理 |
+|---|---|
+| 5 次派工有 4 次帶 `model: sonnet`（c1 第二次、c2 兩次、c5 一次），蓋掉角色的 opus | 改成：對照表有「審 plan」那一列才帶 `model`。之後 d1–d5 共 7 次派工都沒帶，用量紀錄顯示跑的是 opus |
+| c3 第二次審查仍有 2 條 Must fix，主對話自己改了，交出去的是沒審過的版本 | 寫明第二次列出的不改，只列給人；e1、e2、e5 都照做 |
+| 批註後那次審查沒說 Must fix 由誰修，也漏了 For the human（fresh-context reviewer 指出） | 寫明只派一次、照 Plan Review 第 3 步交出去、Must fix 不改；e3、e4 都照做 |
+| 「缺輸入就補上再派」寫在退路那段，像是只適用退路，也沒說補不了怎麼辦（reviewer 指出） | 移到共用段落；補不了就說明 plan 沒審過 |
+
+### 觀察到、沒有加規則
+
+- c2 交出 plan 後又補了一則核對訊息，最後一則只提「四題 Open questions 還在等你回答」，題目內容在前一則與 `plan.md` 裡。
+
+### 沒有實跑
+
+- 從 SCOPE 一路走到 Plan Review 的完整流程；DECIDE 沒有決策、因此沒有 `decisions.md` 的情況。
+- 審查者因為缺輸入而不下結論後，補上再派，或補不了時的交代。
+- 主對話用 opus。

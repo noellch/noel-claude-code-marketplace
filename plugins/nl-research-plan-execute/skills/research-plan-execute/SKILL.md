@@ -52,7 +52,7 @@ digraph phases {
     "Human reviews research.md" -> "DECIDE" [label="approved"];
     "DECIDE" -> "PLAN + ANNOTATE" [label="human picked, or no decision qualifies"];
     "Human reviews research.md" -> "RESEARCH" [label="gaps found"];
-    "PLAN + ANNOTATE" -> "Annotations remain?" [label="human adds annotations"];
+    "PLAN + ANNOTATE" -> "Annotations remain?" [label="first draft reviewed, then human adds annotations"];
     "Annotations remain?" -> "PLAN + ANNOTATE" [label="yes — update plan"];
     "Annotations remain?" -> "TICKETS" [label="no — plan clean"];
     "TICKETS" -> "EXECUTE";
@@ -170,6 +170,18 @@ Each task must be an independently-shippable vertical slice a subagent can imple
 ...
 ```
 
+### Plan Review
+
+The author of a plan does not see what it missed. Before the human gets `plan.md`, dispatch `nl-agents:plan-reviewer` with the paths of `plan.md`, `research.md`, `decisions.md` (if DECIDE ran) and the code, checked out at the version the plan targets. A general dispatch table in your standing rules does not decide this dispatch. Pass a `model` only if that table has a row for reviewing a plan; otherwise leave it out and the agent runs on the model in its definition.
+
+1. **Confirm** each Must fix of the first review at the evidence it cites, then fix the plan. One that does not hold → leave the plan alone and tell the human why. A fix that would change one of the human's picks, or answer an open question → do not make it; put it to the human.
+2. **Review once more** if you fixed a Must fix. Two reviews at most. Do not fix what the second still lists under Must fix, the fix would go out unreviewed: list it for the human.
+3. **Hand over** `plan.md` with the last verdict, any Must fix left, and every "For the human" item from either review, unanswered. You do not answer them, also not by writing an assumption into the plan. Should fix items are yours to apply or drop.
+
+No verdict because an input is missing → supply it and dispatch again; that does not count as a review. You cannot supply it → hand over the plan and say it is unreviewed and why.
+
+`nl-agents:plan-reviewer` not in your agent list → the review still runs: dispatch another agent type, read-only by instruction, with the same paths and these five checks in the prompt: every research requirement and risk maps to a task; each task is demoable on its own and Task 1 is the thinnest full path; each acceptance criterion can come out false; claims about the code hold, and callers the plan does not list still work; no open question is answered as an assumption. Ask for a READY or REVISE verdict, Must fix with evidence, and what the human must decide.
+
 ### Annotation Cycle
 
 The human adds inline annotations using three markers:
@@ -183,7 +195,7 @@ The human adds inline annotations using three markers:
 Free-form notes are also accepted. The cycle:
 
 1. Human adds annotations to `plan.md`
-2. Claude updates plan, addresses all annotations, removes processed markers. An annotation that rejects or adds a design decision and states the option the human wants is a pick: record it as the human's, replan the tasks from it, and say what it costs against the research (a limit it now hits, a task that no longer holds). An option offered as a question or a maybe is not a pick. An annotation that rejects a decision without choosing, or adds one that qualifies under DECIDE and leaves it open, goes back through DECIDE before the plan is updated
+2. Claude updates plan, addresses all annotations, removes processed markers. An annotation that rejects or adds a design decision and states the option the human wants is a pick: record it as the human's, replan the tasks from it, and say what it costs against the research (a limit it now hits, a task that no longer holds). An option offered as a question or a maybe is not a pick. An annotation that rejects a decision without choosing, or adds one that qualifies under DECIDE and leaves it open, goes back through DECIDE before the plan is updated. A round that added, removed or re-sliced a task → dispatch one review of the updated plan and hand over as in step 3 of Plan Review, its Must fix items listed and not fixed; other rounds are not reviewed again
 3. Repeat until plan has zero annotations
 4. Human gives explicit approval: "Plan approved"
 
@@ -226,7 +238,7 @@ Log every fix round, BLOCKED and post-approval plan edit to `retro.md` as it hap
 
 **Close it out** when `nl-verify`'s verification is green and before its finish choice runs, and also when the run stops early. Merge and discard can remove the worktree and `retro.md` with it; the closing message is then the only copy:
 
-- To each logged line add the earliest step that could have caught it (scope / research / decide / plan / task brief / task review / final review) and what that step lacked. No earlier step could have → "implementation slip".
+- To each logged line add the earliest step that could have caught it (scope / research / decide / plan / plan review / task brief / task review / final review) and what that step lacked. No earlier step could have → "implementation slip".
 - **Counts** — tasks, fix rounds, BLOCKED, post-approval plan edits, final-review findings, verify failures, user corrections.
 - **Next time** — at most three changes, each naming the phase or skill it belongs to. None → say none.
 
@@ -248,6 +260,7 @@ These thoughts mean STOP — you are about to violate the workflow:
 | "No objections in 5 minutes = plan approved" | Silence is not approval. Wait for explicit "Plan approved" from the human. |
 | "The design choice is obvious, no need to argue it" | Cheap to reverse, or the codebase already has a pattern for it → it does not qualify. Costly to reverse and no existing pattern settles it → it qualifies, however obvious it looks to the one agent who would otherwise pick. |
 | "I'll state my choice in the plan and let annotation catch it" | The human then sees one option, argued by its author. Run DECIDE. |
+| "They are in a hurry, so I'll hand over the plan unreviewed and say so" | A review takes one to two minutes; a defect it would have found costs the human a round. Say the plan is in review, and hand it over when the review is back. |
 | "I'll ask the scope question and start research meanwhile" | Research scoped on a guess gets redone. Ask, wait, then dispatch. |
 | "The researchers can find out who the customer is" | That is a product decision, not a fact in the repo. Ask the user. |
 
@@ -256,6 +269,7 @@ These thoughts mean STOP — you are about to violate the workflow:
 - Dispatching research while Goal or For whom is still a guess
 - Writing code before `research.md` is approved
 - Writing `plan.md` while a qualifying design decision has no pick from the human
+- Handing `plan.md` to the human before Plan Review has returned
 - Writing code before `plan.md` has zero annotations
 - A plan task named after a layer ("the model", "all the endpoints") instead of a demoable capability — slice it vertically (Phase 2)
 - Skipping annotation cycle because "plan looks good"
