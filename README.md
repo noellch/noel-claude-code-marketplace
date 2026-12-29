@@ -27,7 +27,9 @@ Single-purpose role agents for the nl-* development workflow. Agents only, no sk
 - `nl-agents:code-reviewer` — a whole PR or branch + the nl-code-review procedure → one review in that procedure's format (no Edit, no Write, cannot dispatch; posts nothing)
 - `nl-agents:architect`, `nl-agents:operator` — design decisions → one proposal file each (and one response file after the critique), one option per decision, from the structural and the production lens (read-only on code)
 - `nl-agents:critic` — the proposals → one critique file: failure scenario, hidden cost and unverified assumptions per option, any simpler option nobody proposed; names no winner
-- Dispatched automatically from each agent's description, or by name; the three discussion agents are named by `nl-research-plan-execute`'s DECIDE step, and `code-reviewer` by `nl-code-review` (it needs the procedure path, so dispatch it through that skill). Design in `docs/specs/2026-12-24-role-agents-design.md`
+- `nl-agents:plan-reviewer` — plan + research (+ `decisions.md`) + code → READY / REVISE: what fails if the plan is followed as written, and which decisions belong to you (read-only)
+- `nl-agents:cold-reader` — one document and its figures, no background → a retelling, where it had to guess, contradictions, figures that do not show their claim (Read only)
+- Dispatched automatically from each agent's description, or by name; the three discussion agents are named by `nl-research-plan-execute`'s DECIDE step, and `code-reviewer` by `nl-code-review` (it needs the procedure path, so dispatch it through that skill). No skill names `plan-reviewer` or `cold-reader` yet. Design in `docs/specs/2026-12-24-role-agents-design.md`
 
 ### nl-asana-ticket
 

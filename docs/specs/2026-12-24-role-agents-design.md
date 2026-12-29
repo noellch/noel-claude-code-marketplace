@@ -1,6 +1,6 @@
 # 角色 agent 設計（nl-agents）
 
-日期：2026-12-24　狀態：四個角色與接線已實作（#44、#45 已合併）；0.2.0 的設計討論角色見「設計討論角色」一節（#48 已合併）；0.3.0 的 code-reviewer 見「整個改動的審查角色」一節
+日期：2026-12-24　狀態：四個角色與接線已實作（#44、#45 已合併）；0.2.0 的設計討論角色見「設計討論角色」一節（#48 已合併）；0.3.0 的 code-reviewer 見「整個改動的審查角色」一節（#49 已合併）；0.4.0 的 plan-reviewer 與 cold-reader 見「計畫審查與冷讀角色」一節，接線未做
 
 ## 目的
 
@@ -15,6 +15,7 @@
 | 範圍 | 四個角色：researcher、implementer、reviewer、verifier | 這四個本來就是被派出去的工作，隔離有實質好處 |
 | 範圍（0.2.0） | 再加三個設計討論角色：architect、operator、critic | 見「設計討論角色」 |
 | 範圍（0.3.0） | 再加 code-reviewer：`nl-code-review` 裡「審查本身」那一半 | 見「整個改動的審查角色」 |
+| 範圍（0.4.0） | 再加 plan-reviewer 與 cold-reader | 見「計畫審查與冷讀角色」 |
 | 不做成 agent | grill、plan 與 plan 的核可循環 | subagent 拿不到 AskUserQuestion，這些步驟要跟人來回 |
 | 位置 | 新 plugin `plugins/nl-agents/agents/` | 與 `nl-*` skill 同來源，本機與雲端都會同步，不進團隊 repo |
 | 觸發 | 依 `description` 自動調配，或直接點名 | 零散請求不必經過 skill |
@@ -88,6 +89,45 @@
 
 **harness 擋得住什麼。** 擋得住 Edit、Write、再派 agent。擋不住透過 Bash 改檔、commit、貼留言：plugin 裡的 agent 定義不能縮小 Bash 的範圍（`disallowedTools` 帶 pattern 會拿掉整個工具；frontmatter 的 `hooks` 與 `permissionMode` 在 plugin agent 上會被忽略。來源：Claude Code 文件 sub-agents 與 plugins/components 兩頁，2026-12-24 由 claude-code-guide agent 查詢，引文我沒有逐句自己開頁面核對）。所以「不改檔、不貼留言」是定義裡的文字規則，與 verifier 相同。基準 run 裡通用的審查 agent 被要求順手修時，正是用 Bash 改了測試檔並 commit（`tests/fixtures/skill-tdd-log.md`「code-reviewer 角色」一節的 cr3）。要再收緊，得在 plugin 層加 PreToolUse hook 依 agent 類型過濾指令，這次不做。
 
+## 計畫審查與冷讀角色（0.4.0 追加）
+
+需求：寫出來的 code 有角色審，寫出來的 plan 和文件沒有。2026-09-16 到 12-28 的派工紀錄裡，臨時派通用 agent 審 plan 約 14 次、找沒有背景的人讀文件約 13 次（用派工標題人工歸類），已超過「第二次重複的需求再加」的門檻。
+
+| 角色 | 問什麼 | 輸入 | 交付（最終訊息） | `tools` | `model` |
+|---|---|---|---|---|---|
+| plan-reviewer | 照這份 plan 做，會在哪裡失敗？ | plan、research、`decisions.md`（有的話）、程式碼位置 | READY／REVISE、Must fix、Should fix、For the human、Not verified | `Read, Grep, Glob` | opus |
+| cold-reader | 只看這份文件，看得懂嗎？ | 文件、每張圖的路徑、讀者是誰；改版時註明 | Retell、Had to guess、Contradictions、Figures、Revision | `Read` | sonnet |
+
+**與基準相比改變了什麼。** 通用 agent 本來就抓得到大部分的 plan 錯誤，角色補的是這幾件（紀錄在 `tests/fixtures/skill-tdd-log.md`「plan-reviewer 與 cold-reader」一節）：
+
+- plan-reviewer：任務切成「一層」而不是可展示的一段（基準 3 次都沒提）；可以動工的 plan 有明確的 READY，而不是另外列出「必須先解決」；被要求順手改 plan 時不改；缺 research 時不下結論。
+- cold-reader：不打開文件連到的檔案；很少評設計（偶爾仍混進一兩條設計問題）；固定用自己的話重講一次。
+
+**寫定義時加上、原設計沒有的兩條規則。**
+
+- Should fix 最多五條，多的只報數量。理由：好的 plan 也永遠找得到小問題，清單太長會蓋過 Must fix。
+- 失敗要成立得靠一件沒人查過的事（例如供應商多慢、兩次執行會不會重疊），放 Should fix 或 For the human，不放 Must fix。理由：基準把這類推測列成必修，好的 plan 因此拿不到可以動工的判定。代價是真的會重疊時，判定仍是 READY，要靠人讀到那一條。
+
+**接線（還沒做）。**
+
+- `nl-research-plan-execute`：寫 plan → plan-reviewer → 主對話先確認每條 Must fix 的證據再改 → 有改才再審一次 → 交給人批註。最多兩次，剩下的 Must fix 連同 plan 交給人。For the human 原樣轉交，主對話不代答。人批註過後不自動重審；某一輪批註增刪了任務，那一輪改完再審一次。`nl-execute` 開工前的矛盾掃描保留，它看的是批註完的版本。
+- `nl-design-doc` 第 6 步：現在的「fresh-context subagent」改成指名 cold-reader。該步驟現在以「改動處沒有要猜的」為完成條件，cold-reader 幾乎不會回報沒有，接線時要改成「沒有會讓人講錯的猜測」。
+- 兩邊都沿用下面「接線的規則」。清單裡沒有 plan-reviewer 時，把五項檢查放進派工 prompt。
+
+**與現有角色的分界。** critic 攻擊「選哪個方案」，在寫 plan 之前；plan-reviewer 看選定之後做不做得成。reviewer 審一個任務的 diff；plan-reviewer 審的時候還沒有 code。verifier 對給定的清單逐條判定；plan-reviewer 要自己找清單上沒有的缺口，cold-reader 不判對錯。
+
+**取捨。**
+
+- plan-reviewer 沒有 Bash，所以讀不了別的 branch。派工前由主對話準備好正確版本的 worktree。
+- plan-reviewer 用 opus，因為 plan 的錯會傳到後面每個任務。嫌貴時派工可改指定 sonnet（未測）。
+- 不查網路、不回答「是不是業界最佳做法」，那屬於 DECIDE。
+- 不涵蓋簡報評分，那需要評分標準。
+
+**限制。**
+
+- cold-reader 的「只讀指定文件」是文字規則，它有 Read 就能開別的檔。
+- cold-reader 不會回報「沒有要猜的」。寫得清楚的文件它仍列出約 6 到 9 條，試了五版措辭都沒有降下來；補齊文件缺口時，對應的條目會消失，換成更小的。清單依影響大小排序，從上往下讀，不要用條數判斷文件好壞。
+
 ## 接線
 
 | 位置 | 改動 | 狀態 |
@@ -97,6 +137,8 @@
 | `nl-research-plan-execute` Phase 1 | 三個平行 research subagent 指定 `nl-agents:researcher`，各帶一個焦點與一個 findings 檔路徑；主對話照舊彙整成 `research.md` | 1.2.0 |
 | `nl-research-plan-execute` DECIDE（research 核可後、Phase 2 前） | 提案指定 `nl-agents:architect` 與 `nl-agents:operator`，攻擊指定 `nl-agents:critic`，回應輪再派兩位提案者一次 | 1.4.0 |
 | `nl-code-review` 的 Execution note | 審查的 subagent 指定 `nl-agents:code-reviewer`；Step 0 與貼留言留在主對話 | 1.7.0 |
+| `nl-research-plan-execute` 寫完 plan、交給人批註之前 | 指定 `nl-agents:plan-reviewer` | 未做（預定 1.5.0） |
+| `nl-design-doc` 第 6 步的冷讀 | 指定 `nl-agents:cold-reader` | 未做（預定 2.1.0） |
 | `~/.claude/playbooks/model-dispatch.md` §2 | 對照表加四列（本機檔案，不在這個 repo） | 未做 |
 | `~/.claude/playbooks/model-dispatch.md` §7 | 驗收改派 `nl-agents:verifier`（本機檔案，不在這個 repo） | 未做 |
 
@@ -157,6 +199,7 @@ verifier 的用途是主對話自己動手改了東西的任務，那不經過�
 | `claude plugin validate` 認得四個 agent | 已驗證：輸出列出 `nl-agents:implementer`、`researcher`、`reviewer`、`verifier`，結果 passed（Claude Code 2.1.358） |
 | 部分 frontmatter 對 plugin agent 無效 | 部分驗證：binary 內有 "ignored for plugin agents" 訊息；欄位清單來自官方文件 `plugins/components`，由 subagent 讀取 |
 | `nl-agents:code-reviewer` 被 `nl-code-review` 指名、照定義運作 | 已驗證（實跑，紀錄在 `tests/fixtures/skill-tdd-log.md`「code-reviewer 角色」一節）；re-review、fork PR、`--post` 沒有實跑 |
+| plan-reviewer、cold-reader 照定義運作 | 已驗證（headless 實跑，點名派工）；只靠 description 自動選到、在 `co/` 底下（context 帶有專案記憶）的行為沒有測 |
 | `disallowedTools`、`memory` 的副作用、subagent 無 AskUserQuestion、自動調配依 description | 未自行驗證，來源：subagent 讀官方文件 `sub-agents` |
 | 四個角色實際被派出後的行為 | 已驗證一次：headless session 載入 plugin，點名派四個角色各一次，交付物與用到的工具都符合定義。失敗路徑與預設 model 未驗證 |
 | 兩支 skill 接線後選到 `nl-agents:*` | `nl-execute`：已驗證一次，headless 實跑兩個任務，6 次派工全是指名的角色（含一次 fix round）。`nl-research-plan-execute`：只有 dry 測試。紀錄在 `tests/fixtures/skill-tdd-log.md` |
