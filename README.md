@@ -30,6 +30,7 @@ Single-purpose role agents for the nl-* development workflow. Agents only, no sk
 - `nl-agents:plan-reviewer` — plan + research (+ `decisions.md`) + code → READY / REVISE: what fails if the plan is followed as written, and which decisions belong to you (read-only)
 - `nl-agents:cold-reader` — one document and its figures, no background → a retelling, where it had to guess, contradictions, figures that do not show their claim (Read only)
 - `nl-agents:refuter` — one investigation report + where the evidence is → HOLDS / PARTLY / REFUTED / INCOMPLETE: what the stated cause cannot explain and what the fix leaves uncovered (no Edit, no Write; proposes no fix)
+- `nl-agents:design-checker` — one running page + its design → DIFFERS / INCOMPLETE / MATCHES: broken layout, mismatches by severity and differences to confirm, each with measured values (no Edit, no Write; needs the page running)
 - Dispatched automatically from each agent's description, or by name; the three discussion agents are named by `nl-research-plan-execute`'s DECIDE step, and `code-reviewer` by `nl-code-review` (it needs the procedure path, so dispatch it through that skill). `plan-reviewer` is named by `nl-research-plan-execute`'s Plan Review step. `cold-reader` is named by `nl-design-doc`'s check step. Design in `docs/specs/2026-12-24-role-agents-design.md`
 
 ### nl-asana-ticket

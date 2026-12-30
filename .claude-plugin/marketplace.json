@@ -10,9 +10,9 @@
     {
       "name": "nl-agents",
       "source": "./plugins/nl-agents",
-      "description": "Single-purpose role agents for the nl-* development workflow: researcher, implementer, reviewer, verifier, code-reviewer, architect, operator and critic for design discussions, plan-reviewer for a written plan, cold-reader for a written document and refuter for an investigation report — each with one deliverable and a tool set limited to it",
+      "description": "Single-purpose role agents for the nl-* development workflow: researcher, implementer, reviewer, verifier, code-reviewer, architect, operator and critic for design discussions, plan-reviewer for a written plan, cold-reader for a written document, refuter for an investigation report and design-checker for a built page against its design — each with one deliverable and a tool set limited to it",
       "license": "MIT",
-      "keywords": ["agents", "subagent", "researcher", "implementer", "reviewer", "verifier", "code-reviewer", "architect", "operator", "critic", "plan-reviewer", "cold-reader", "refuter", "roles"]
+      "keywords": ["agents", "subagent", "researcher", "implementer", "reviewer", "verifier", "code-reviewer", "architect", "operator", "critic", "plan-reviewer", "cold-reader", "refuter", "design-checker", "roles"]
     },
     {
       "name": "nl-asana-ticket",
